@@ -31,14 +31,14 @@
   "sideEffects": [
     "*.css"
   ],
-  "main": "./dist/apiuikit.cjs.js",
+  "main": "./dist/apiuikit.cjs",
   "module": "./dist/apiuikit.es.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/apiuikit.es.js",
-      "require": "./dist/apiuikit.cjs.js"
+      "require": "./dist/apiuikit.cjs"
     },
     "./markdown": {
       "types": "./dist/markdown.d.ts",
@@ -70,7 +70,7 @@
     "generate:models": "tsx src/scripts/generateAsyncAPIModel.ts"
   },
   "dependencies": {
-    "@apiuikit/openapi-try-it-plugin": "^0.3.0",
+    "@apiuikit/openapi-try-it-plugin": "^0.3.3",
     "@apiuikit/ws-try-it-plugin": "^0.2.0",
     "@asyncapi/specs": "^6.8.1",
     "@json-schema-tools/reference-resolver": "^1.2.6",
