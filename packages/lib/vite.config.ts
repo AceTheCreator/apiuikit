@@ -81,7 +81,9 @@ export default defineConfig({
       entry: 'src/index.ts',
       name: 'apiuikit',
       formats: ['es', 'cjs'],
-      fileName: (format) => `apiuikit.${format}.js`,
+      // Must be `.cjs`: the package is "type": "module", so Node parses any
+      // `.js` file, including `.cjs.js`, as ESM and require() fails.
+      fileName: (format) => (format === 'cjs' ? 'apiuikit.cjs' : 'apiuikit.es.js'),
     },
     rollupOptions: {
       maxParallelFileOps: 100,

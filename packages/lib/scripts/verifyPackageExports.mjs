@@ -7,6 +7,13 @@ const packageJson = JSON.parse(await readFile(new URL('package.json', packageRoo
 async function verifyTarget(target, exportName, condition) {
   if (typeof target !== 'string' || !target.startsWith('./')) return
 
+  // The package is "type": "module", so Node parses a `.js` target as ESM.
+  if (condition === 'require' && !target.endsWith('.cjs')) {
+    throw new Error(
+      `[apiuikit] Package export check failed: ${exportName}.require must end in .cjs, got ${target}`,
+    )
+  }
+
   const targetUrl = new URL(target.slice(2), packageRoot)
   try {
     await access(targetUrl)
