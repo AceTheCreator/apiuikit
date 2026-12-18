@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extendExampleSchema, JsonSchema } from "../exampleSchema";
+import { extendExampleSchema, JsonSchema, resolveBinaryPayload } from "../exampleSchema";
 
 /** Pointer-walking deref against a fixture document, mirroring the runtime one. */
 const makeDeref = (doc: Record<string, unknown>) => (refPath: string): unknown => {
@@ -140,5 +140,66 @@ describe("extendExampleSchema", () => {
 
     expect(props.userId.format).toBe("uuid");
     expect(props.name.examples).toEqual(["string"]);
+  });
+
+  it("uses a clear <binary> placeholder for format: binary schemas instead of leaving them unhinted", () => {
+    const nested: JsonSchema = {
+      type: "object",
+      properties: {
+        zip: { type: "string", format: "binary" },
+        customBinary: { type: "string", format: "binary", example: "custom" },
+      },
+    };
+
+    const nestedResult = extendExampleSchema(nested);
+    const props = nestedResult.properties as Record<string, JsonSchema>;
+    expect(props.zip.examples).toEqual(["<binary>"]);
+    expect(props.customBinary.examples).toBeUndefined();
+
+    const rootResult = extendExampleSchema({ type: "string", format: "binary" });
+    expect(rootResult.examples).toEqual(["<binary>"]);
+  });
+});
+
+describe("resolveBinaryPayload", () => {
+  it("recognizes explicit binary format and contentEncoding schemas (direct and via $ref)", () => {
+    expect(resolveBinaryPayload({ type: "string", format: "binary" }, undefined, "application/octet-stream")).toEqual({
+      format: "binary",
+      mediaType: "application/octet-stream",
+      description: undefined,
+    });
+
+    const docs = {
+      components: {
+        schemas: {
+          RawFile: { type: "string", format: "binary", description: "File bytes." },
+        },
+      },
+    };
+    const deref = (ref: string) =>
+      ref === "#/components/schemas/RawFile" ? docs.components.schemas.RawFile : undefined;
+
+    expect(resolveBinaryPayload({ $ref: "#/components/schemas/RawFile" }, deref)).toEqual({
+      format: "binary",
+      mediaType: undefined,
+      description: "File bytes.",
+    });
+  });
+
+  it("treats untyped empty schemas as binary only when paired with a binary media type", () => {
+    expect(resolveBinaryPayload({}, undefined, "application/octet-stream")).toEqual({
+      format: "binary",
+      mediaType: "application/octet-stream",
+      description: undefined,
+    });
+    expect(resolveBinaryPayload({}, undefined, "application/json")).toBeNull();
+    // Structured objects under application/octet-stream (such as Protobuf messages) are not raw binary blobs.
+    expect(
+      resolveBinaryPayload(
+        { type: "object", properties: { lumens: { type: "integer" } } },
+        undefined,
+        "application/octet-stream",
+      ),
+    ).toBeNull();
   });
 });

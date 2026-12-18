@@ -284,4 +284,87 @@ describe("SchemaTabs", () => {
     expect(screen.getByText("name")).toBeInTheDocument();
     expect(screen.getByText("↩ user")).toBeInTheDocument();
   });
+
+  it("renders a binary payload summary on Example and a non-blank leaf row on Schema for application/octet-stream", () => {
+    renderTabs({
+      schema: { type: "string", format: "binary" },
+      label: "Request Body (application/octet-stream)",
+      rootName: "Body ",
+      mediaType: "application/octet-stream",
+    });
+
+    // Example tab opens by default and renders a clear binary representation instead of random ASCII.
+    expect(screen.getByRole("region", { name: "Binary payload" })).toBeInTheDocument();
+    expect(screen.getByText("Binary payload")).toBeInTheDocument();
+    expect(screen.getByText("application/octet-stream")).toBeInTheDocument();
+    expect(screen.queryByText(/This example is auto generated/i)).not.toBeInTheDocument();
+
+    // Switching to Schema shows the root leaf row instead of rendering blank.
+    fireEvent.click(screen.getByRole("tab", { name: "Schema" }));
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.getByText("binary")).toBeInTheDocument();
+  });
+
+  it("renders scalar schemas referenced through $ref on Schema when rootName suppresses the wrapper", () => {
+    const refDoc = {
+      components: {
+        schemas: {
+          BinaryUpload: {
+            type: "string",
+            format: "binary",
+            description: "Raw file bytes.",
+          },
+        },
+      },
+    };
+    const deref = (ref: string) =>
+      ref === "#/components/schemas/BinaryUpload"
+        ? refDoc.components.schemas.BinaryUpload
+        : undefined;
+
+    render(
+      <AsyncAPIDocumentContext.Provider
+        value={{
+          specType: "asyncapi",
+          document: refDoc as unknown as AsyncAPIDocumentData,
+          deref,
+          portalHost: null,
+          rootElement: null,
+          sidePanelContainment: "component",
+          resolvedMode: "light",
+          defaultSchemaExpanded: true,
+          depthColors: DEFAULT_DEPTH_COLORS,
+          showExtensions: true,
+          showCodeSamples: true,
+        }}
+      >
+        <SchemaTabs
+          schema={{ $ref: "#/components/schemas/BinaryUpload" }}
+          label="Request Body (application/octet-stream)"
+          rootName="Body"
+          mediaType="application/octet-stream"
+        />
+      </AsyncAPIDocumentContext.Provider>,
+    );
+
+    expect(screen.getByText("Raw file bytes.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Schema" }));
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.getByText("binary")).toBeInTheDocument();
+    expect(screen.getByText(/ref: BinaryUpload/)).toBeInTheDocument();
+    expect(screen.getByText("Raw file bytes.")).toBeInTheDocument();
+  });
+
+  it("still shows an author-provided example for format: binary schemas", () => {
+    renderTabs({
+      schema: { type: "string", format: "binary" },
+      label: "Body (application/octet-stream)",
+      rootName: "Body",
+      mediaType: "application/octet-stream",
+      example: "custom-example-bytes",
+    });
+
+    expect(screen.queryByRole("region", { name: "Binary payload" })).not.toBeInTheDocument();
+    expect(screen.getByText(/custom-example-bytes/)).toBeInTheDocument();
+  });
 });

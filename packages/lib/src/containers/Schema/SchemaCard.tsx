@@ -95,6 +95,7 @@ export default function SchemaCard({ schemaName, resolved, anchorId, selected = 
         <SchemaTree
           schema={schema}
           rootName={schemaName}
+          suppressScalarRoot
           className="mt-4"
           focusTokens={selected ? focusTarget?.tokens ?? null : null}
           focusId={selected ? focusTarget?.id ?? null : null}

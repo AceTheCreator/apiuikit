@@ -43,15 +43,20 @@ export function CodeSamples({ method, path, parameters, requestBody, security, i
 
   useEffect(() => {
     setGeneratedBody(undefined);
-    if (!media || media.authorExample !== undefined || !media.schema) return;
+    if (!media || media.authorExample !== undefined) return;
+    if (!media.schema && !media.contentType) return;
     let cancelled = false;
-    generateSchemaExample(media.schema as Record<string, unknown>).then((result) => {
+    generateSchemaExample(
+      (media.schema ?? {}) as Record<string, unknown>,
+      deref,
+      media.contentType,
+    ).then((result) => {
       if (!cancelled) setGeneratedBody(result);
     });
     return () => {
       cancelled = true;
     };
-  }, [media]);
+  }, [media, deref]);
 
   // Grammars beyond json/yaml/bash/javascript/python are lazy-loaded — this
   // triggers the load on selection and re-renders once it lands so the

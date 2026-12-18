@@ -50,6 +50,8 @@ export interface SchemaNodeProps {
   deref: (ref: string) => unknown;
   /** When true, skip this node's row and render only its children. */
   suppressRow?: boolean;
+  /** When true alongside `suppressRow` at root, also omit fallback leaf rows for non-expandable scalars. */
+  suppressScalarRow?: boolean;
   /** Left border style for nested branches; muted uses a grey dotted line. */
   branchLineVariant?: SchemaTreeBranchLineVariant;
   /** Whether this node (and its descendants) start expanded. Defaults to false. */
@@ -85,6 +87,7 @@ export default function SchemaNode({
   refStack,
   deref,
   suppressRow = false,
+  suppressScalarRow = false,
   branchLineVariant = "depth",
   defaultExpanded = false,
   ancestors = EMPTY_ANCESTORS,
@@ -809,8 +812,26 @@ export default function SchemaNode({
     }
 
     if (suppressRow) {
-      // Render nothing for bare { type:'array' } with no items/contains/conditionals.
-      if (!hasArrayContent) return null;
+      // Bare { type: "array" } with no items/contains/conditionals renders nothing
+      // inside nested branches, but at root (depth < 0) we still show its row so
+      // a body/schema view does not go blank.
+      if (!hasArrayContent) {
+        if (depth >= 0 || suppressScalarRow) return null;
+        return (
+          <SchemaTreeRow
+            id={rowId}
+            path={`${path.trim() || "schema"}[]`}
+            depth={0}
+            schema={schema}
+            refLabel={refLabel}
+            required={required}
+            description={schema.description}
+            expandable={false}
+            expanded={false}
+            onToggle={() => undefined}
+          />
+        );
+      }
       return renderArrayExpansion(depth + 1);
     }
 
@@ -856,16 +877,19 @@ export default function SchemaNode({
       </>
     );
 
-    if (suppressRow) {
+    if (suppressRow && (depth >= 0 || suppressScalarRow)) {
       return metaOnlyContent;
     }
+
+    const displayDepth = Math.max(0, depth);
+    const displayPath = depth < 0 ? path.trim() || "schema" : path;
 
     return (
       <>
         <SchemaTreeRow
           id={rowId}
-          path={path}
-          depth={depth}
+          path={displayPath}
+          depth={displayDepth}
           schema={schema}
           refLabel={refLabel}
           required={required}
@@ -875,7 +899,7 @@ export default function SchemaNode({
           onToggle={() => setExpanded((v) => !v)}
         />
         {expanded && (
-          <SchemaTreeBranch depth={depth} lineVariant={branchLineVariant}>
+          <SchemaTreeBranch depth={displayDepth} lineVariant={branchLineVariant}>
             {metaOnlyContent}
           </SchemaTreeBranch>
         )}
@@ -883,13 +907,16 @@ export default function SchemaNode({
     );
   }
 
-  if (suppressRow) return null;
+  if (suppressRow && (depth >= 0 || suppressScalarRow)) return null;
+
+  const displayDepth = Math.max(0, depth);
+  const displayPath = depth < 0 ? path.trim() || "schema" : path;
 
   return (
     <SchemaTreeRow
       id={rowId}
-      path={path}
-      depth={depth}
+      path={displayPath}
+      depth={displayDepth}
       schema={schema}
       refLabel={refLabel}
       required={required}

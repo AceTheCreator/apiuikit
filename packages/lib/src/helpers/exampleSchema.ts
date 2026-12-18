@@ -1,11 +1,127 @@
 export type JsonSchema = Record<string, unknown>;
 
+export interface BinaryPayloadInfo {
+  format: string;
+  mediaType?: string;
+  description?: string;
+}
+
+const BINARY_MEDIA_TYPES = new Set([
+  "application/octet-stream",
+  "application/pdf",
+  "application/zip",
+]);
+
+const NON_EMPTY_SCHEMA_KEYS = new Set([
+  "type",
+  "properties",
+  "items",
+  "prefixItems",
+  "additionalItems",
+  "oneOf",
+  "anyOf",
+  "allOf",
+  "additionalProperties",
+  "patternProperties",
+  "propertyNames",
+  "enum",
+  "const",
+  "not",
+  "if",
+  "$ref",
+]);
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function includesType(schema: JsonSchema, type: string): boolean {
   return schema.type === type || (Array.isArray(schema.type) && schema.type.includes(type));
 }
+
+function isBinaryMediaType(mediaType?: string): boolean {
+  if (!mediaType) return false;
+  const normalized = mediaType.split(";")[0].trim().toLowerCase();
+  return (
+    BINARY_MEDIA_TYPES.has(normalized) ||
+    normalized.startsWith("image/") ||
+    normalized.startsWith("audio/") ||
+    normalized.startsWith("video/")
+  );
+}
+
+/** True when a schema node explicitly models raw binary octets rather than JSON text. */
+export function isBinarySchemaNode(schema: JsonSchema): boolean {
+  if (schema.format === "binary" || schema.contentEncoding === "binary") return true;
+  if (
+    schema.contentMediaType === "application/octet-stream" &&
+    (!schema.type || includesType(schema, "string"))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isUntypedEmptySchema(schema: JsonSchema): boolean {
+  return !Object.keys(schema).some((key) => NON_EMPTY_SCHEMA_KEYS.has(key));
+}
+
+/**
+ * Resolves whether a schema (following `$ref` safely) and optional media type
+ * represent a binary payload rather than a JSON-generable example.
+ */
+export function resolveBinaryPayload(
+  schema: JsonSchema | undefined,
+  deref: (ref: string) => unknown = () => undefined,
+  mediaType?: string,
+  refStack: ReadonlySet<string> = new Set<string>(),
+): BinaryPayloadInfo | null {
+  if (!schema || !isRecord(schema)) {
+    return isBinaryMediaType(mediaType) ? { format: "binary", mediaType } : null;
+  }
+
+  if (typeof schema.$ref === "string") {
+    if (refStack.has(schema.$ref)) return null;
+    const target = deref(schema.$ref);
+    if (!isRecord(target)) return null;
+    const next = resolveBinaryPayload(target, deref, mediaType, new Set(refStack).add(schema.$ref));
+    if (!next) return null;
+    return {
+      ...next,
+      description:
+        typeof schema.description === "string" ? schema.description : next.description,
+    };
+  }
+
+  if (isBinarySchemaNode(schema)) {
+    const format =
+      typeof schema.format === "string"
+        ? schema.format
+        : typeof schema.contentEncoding === "string"
+          ? schema.contentEncoding
+          : "binary";
+    return {
+      format,
+      mediaType,
+      description: typeof schema.description === "string" ? schema.description : undefined,
+    };
+  }
+
+  if (isBinaryMediaType(mediaType) && isUntypedEmptySchema(schema)) {
+    return {
+      format: "binary",
+      mediaType,
+      description: typeof schema.description === "string" ? schema.description : undefined,
+    };
+  }
+
+  return null;
+}
+
+const hasExplicitExampleHint = (schema: JsonSchema): boolean =>
+  schema.example !== undefined ||
+  schema.examples !== undefined ||
+  schema.enum !== undefined ||
+  schema.const !== undefined;
 
 /**
  * Prepares a schema for json-schema-faker's `generate()` so the Example tab
@@ -74,10 +190,13 @@ export function extendExampleSchema(
       for (const [key, value] of Object.entries(schema.properties as Record<string, JsonSchema>)) {
         const isIdField = /id$/i.test(key) && value.type === "string" && !value.format && !value.examples;
         const isPlainString = value.type === "string" && !value.format && !value.examples && !value.enum;
+        const isBinaryField = isBinarySchemaNode(value) && !hasExplicitExampleHint(value);
         enriched[key] = isIdField
           ? { ...value, format: "uuid" }
           : isPlainString
           ? { ...value, examples: ["string"] }
+          : isBinaryField
+          ? { ...value, examples: ["<binary>"] }
           : extendExampleSchema(value, deref, active, refStack);
       }
       return { ...schema, properties: enriched };
@@ -93,6 +212,10 @@ export function extendExampleSchema(
     } finally {
       active.delete(schema);
     }
+  }
+
+  if (isBinarySchemaNode(schema) && !hasExplicitExampleHint(schema)) {
+    return { ...schema, examples: ["<binary>"] };
   }
 
   return schema;

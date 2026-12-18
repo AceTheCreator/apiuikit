@@ -210,6 +210,7 @@ function ResponseTabs({
                 }
                 rootName="Body"
                 example={resolveMediaExample(activeMedia)}
+                mediaType={selectedMediaType}
               />
             )}
           </div>
@@ -361,9 +362,10 @@ function RequestPanel({
                 onChange={setSelectedMediaType}
               />
             }
-            rootName="Body "
+            rootName="Body"
             description={requestBodyDescription}
             example={resolveMediaExample(activeMedia)}
+            mediaType={selectedMediaType}
           />
         )}
       </div>
