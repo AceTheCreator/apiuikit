@@ -22,11 +22,21 @@ interface CodeSamplesProps {
   /** Already resolved by the caller: `op.security ?? globalSecurity ?? []`. */
   security: Array<Record<string, string[]>>;
   id: string | null;
+  /** DOM anchor id prefix inherited from PathOperation (e.g. "endpoint" or "webhook"). */
+  idPrefix?: string;
 }
 
 const DEFAULT_SELECTION = `${DEFAULT_CODE_SAMPLE_TARGET}:${DEFAULT_CODE_SAMPLE_CLIENT}`;
 
-export function CodeSamples({ method, path, parameters, requestBody, security, id }: CodeSamplesProps) {
+export function CodeSamples({
+  method,
+  path,
+  parameters,
+  requestBody,
+  security,
+  id,
+  idPrefix = "endpoint",
+}: CodeSamplesProps) {
   const { document, deref, showCodeSamples } = useDocumentContext();
   const doc = document as OpenAPIDocumentData;
   const selectId = useId();
@@ -90,17 +100,19 @@ export function CodeSamples({ method, path, parameters, requestBody, security, i
   // (also used by the document's "Copy for LLM" export) is a much richer,
   // more useful prompt body. Every other target/client still goes through
   // httpsnippet's `generateSnippet` unchanged.
+  const markdownSource = idPrefix === "webhook" ? "webhooks" : idPrefix === "endpoint" ? "paths" : undefined;
+
   const snippet = useMemo(() => {
     if (targetKey === DEFAULT_CODE_SAMPLE_TARGET && clientKey === DEFAULT_CODE_SAMPLE_CLIENT) {
-      return openApiEndpointToMarkdown(doc, method, path, deref);
+      return openApiEndpointToMarkdown(doc, method, path, deref, markdownSource);
     }
     return generateSnippet(harRequest, targetKey, clientKey);
-  }, [harRequest, targetKey, clientKey, doc, method, path, deref]);
+  }, [harRequest, targetKey, clientKey, doc, method, path, deref, markdownSource]);
 
   if (!showCodeSamples) return null;
 
   return (
-    <div id={`endpoint-${id}-code-samples`}>
+    <div id={`${idPrefix}-${id}-code-samples`}>
       <div className="flex items-center justify-between mb-2">
         <label htmlFor={selectId} className="text-xs font-medium text-foreground-muted uppercase tracking-wider">
           Example Request
