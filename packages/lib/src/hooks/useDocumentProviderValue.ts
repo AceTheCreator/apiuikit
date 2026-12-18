@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ConfigInterface, defaultConfig } from "../config";
 import type { MarkdownUrlResolver, SidePanelContainment } from "../config/config";
 import { SpecType } from "../contexts";
-import { buildThemeVars, mergeTheme, resolveThemeMode } from "../utils/theme";
+import { buildThemeVars, mergeTheme, resolveThemeMode, type ResolvedThemeMode } from "../utils/theme";
 import { DEFAULT_DEPTH_COLORS } from "../components/schema/depthColors";
 import { createDocumentDeref } from "../helpers/jsonPointer";
 import type { ApiuikitPlugin } from "../plugins/types";
@@ -68,11 +68,27 @@ export function useDocumentProviderValue<S extends SpecType, D extends object>(
   }, [configuredMarkdownUrl]);
   const pluginSlotRegistry = useMemo(() => createPluginSlotRegistry(plugins), [plugins]);
 
-  const systemPrefersDark = useSystemColorScheme(config.theme?.mode === "system");
-  const resolvedMode = useMemo(
+  const showThemeModeToggler = config.show?.themeModeToggler !== false;
+  const [modeOverride, setModeOverride] = useState<ResolvedThemeMode | null>(null);
+
+  const systemPrefersDark = useSystemColorScheme(
+    config.theme?.mode === "system" && (!showThemeModeToggler || modeOverride === null),
+  );
+  const configResolvedMode = useMemo(
     () => resolveThemeMode(config.theme, systemPrefersDark),
     [config.theme, systemPrefersDark],
   );
+  // Initial mode derives from `config.theme`; once the reader clicks the
+  // built-in toggle button, internal state wins while the toggler is enabled.
+  // When `show.themeModeToggler` is false, mode always follows `config.theme`.
+  const resolvedMode: ResolvedThemeMode = showThemeModeToggler
+    ? (modeOverride ?? configResolvedMode)
+    : configResolvedMode;
+
+  const toggleThemeMode = useCallback(() => {
+    if (!showThemeModeToggler) return;
+    setModeOverride((prev) => ((prev ?? configResolvedMode) === "dark" ? "light" : "dark"));
+  }, [showThemeModeToggler, configResolvedMode]);
   // Mode comes from the host's own theme (above); colors from it layered over
   // the defaults, so a partial theme only changes what it names.
   const themeVars = useMemo(
@@ -105,6 +121,7 @@ export function useDocumentProviderValue<S extends SpecType, D extends object>(
       pluginSlotRegistry,
       config,
       resolvedMode,
+      toggleThemeMode,
     }),
     [
       specType,
@@ -125,6 +142,7 @@ export function useDocumentProviderValue<S extends SpecType, D extends object>(
       pluginSlotRegistry,
       config,
       resolvedMode,
+      toggleThemeMode,
     ],
   );
 

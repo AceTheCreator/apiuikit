@@ -515,7 +515,7 @@ describe("AsyncAPI", () => {
       expect(within(screen.getByLabelText("Document toolbar")).getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
     });
 
-    it("still renders the top bar for a `document.topbar` plugin when search, markdown export, and the logo are all hidden", () => {
+    it("still renders the top bar for a `document.topbar` plugin when search, theme mode toggler, markdown export, and the logo are all hidden", () => {
       const askAi = definePlugin({
         name: "ask-ai",
         slots: {
@@ -526,7 +526,7 @@ describe("AsyncAPI", () => {
       render(
         <AsyncAPI
           asyncapi={asDoc(exampleDoc)}
-          config={{ show: { search: false, copyMarkdown: false, info: false } }}
+          config={{ show: { search: false, themeModeToggler: false, copyMarkdown: false, info: false } }}
           plugins={[askAi]}
         />,
       );
@@ -534,17 +534,32 @@ describe("AsyncAPI", () => {
       const masthead = screen.getByLabelText("Document toolbar");
       expect(within(masthead).getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
       expect(within(masthead).queryByPlaceholderText("Search document...")).not.toBeInTheDocument();
+      expect(within(masthead).queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
     });
 
     it("hides the top bar entirely when it has no controls, no logo, and no topbar plugin", () => {
       render(
         <AsyncAPI
           asyncapi={asDoc(exampleDoc)}
-          config={{ show: { search: false, copyMarkdown: false, info: false } }}
+          config={{ show: { search: false, themeModeToggler: false, copyMarkdown: false, info: false } }}
         />,
       );
 
       expect(screen.queryByLabelText("Document toolbar")).not.toBeInTheDocument();
+    });
+
+    it("renders and toggles the inbuilt theme mode button beside search in the top bar", () => {
+      const { container } = render(<AsyncAPI asyncapi={asDoc(exampleDoc)} />);
+
+      const root = container.querySelector(".apiuikit-root") as HTMLElement;
+      const masthead = screen.getByLabelText("Document toolbar");
+      expect(within(masthead).getByRole("button", { name: "Search" })).toBeInTheDocument();
+      const toggle = within(masthead).getByRole("button", { name: "Switch to dark mode" });
+      expect(root.dataset.theme).toBe("light");
+
+      fireEvent.click(toggle);
+      expect(root.dataset.theme).toBe("dark");
+      expect(within(masthead).getByRole("button", { name: "Switch to light mode" })).toBeInTheDocument();
     });
   });
 });

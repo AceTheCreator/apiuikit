@@ -455,7 +455,7 @@ describe("OpenAPI", () => {
       expect(within(screen.getByLabelText("Document toolbar")).getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
     });
 
-    it("still renders the top bar for a `document.topbar` plugin when search, markdown export, and the logo are all hidden", () => {
+    it("still renders the top bar for a `document.topbar` plugin when search, theme mode toggler, markdown export, and the logo are all hidden", () => {
       const askAi = definePlugin({
         name: "ask-ai",
         slots: {
@@ -466,7 +466,7 @@ describe("OpenAPI", () => {
       render(
         <OpenAPI
           openapi={asDoc(exampleDoc)}
-          config={{ show: { search: false, copyMarkdown: false, info: false } }}
+          config={{ show: { search: false, themeModeToggler: false, copyMarkdown: false, info: false } }}
           plugins={[askAi]}
         />,
       );
@@ -474,17 +474,26 @@ describe("OpenAPI", () => {
       const masthead = screen.getByLabelText("Document toolbar");
       expect(within(masthead).getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
       expect(within(masthead).queryByPlaceholderText("Search document...")).not.toBeInTheDocument();
+      expect(within(masthead).queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
     });
 
     it("hides the top bar entirely when it has no controls, no logo, and no topbar plugin", () => {
       render(
         <OpenAPI
           openapi={asDoc(exampleDoc)}
-          config={{ show: { search: false, copyMarkdown: false, info: false } }}
+          config={{ show: { search: false, themeModeToggler: false, copyMarkdown: false, info: false } }}
         />,
       );
 
       expect(screen.queryByLabelText("Document toolbar")).not.toBeInTheDocument();
+    });
+
+    it("renders the theme mode toggle beside search in the top bar by default", () => {
+      render(<OpenAPI openapi={asDoc(exampleDoc)} />);
+
+      const masthead = screen.getByLabelText("Document toolbar");
+      expect(within(masthead).getByRole("button", { name: "Search" })).toBeInTheDocument();
+      expect(within(masthead).getByRole("button", { name: "Switch to dark mode" })).toBeInTheDocument();
     });
   });
 });
