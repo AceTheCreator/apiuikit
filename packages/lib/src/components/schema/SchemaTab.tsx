@@ -66,8 +66,8 @@ function SchemaTabs({
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-2">
-        <div>
+      <div className="flex flex-col items-start gap-2 @sm:flex-row @sm:flex-wrap @sm:items-center @sm:justify-between mb-2">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <p className="text-xs font-medium text-foreground-muted uppercase tracking-wider">
               {label}
