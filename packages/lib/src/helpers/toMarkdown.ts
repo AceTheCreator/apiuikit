@@ -583,15 +583,26 @@ export function openApiToMarkdown(doc: OpenAPIDocumentData, deref: Deref = creat
 }
 
 /**
- * Builds a self-contained Markdown snippet for a single OpenAPI endpoint:
+ * Builds a self-contained Markdown snippet for a single OpenAPI endpoint or webhook:
  * doc info + servers (so the snippet stands alone without the rest of the
- * document) followed by that one endpoint's parameters, request body, and
+ * document) followed by that operation's parameters, request body, and
  * responses, then every component schema those reference, as opposed to `openApiToMarkdown`'s
- * whole-document export. Backs the "Agent Prompt" entry in the endpoint's
+ * whole-document export. Backs the "Agent Prompt" entry in the operation's
  * code-sample dropdown (components/CodeSamples.tsx).
  */
-export function openApiEndpointToMarkdown(doc: OpenAPIDocumentData, method: HttpMethod, path: string, deref: Deref = createDocumentDeref(doc)): string {
-  const op = doc.paths?.[path]?.[method];
+export function openApiEndpointToMarkdown(
+  doc: OpenAPIDocumentData,
+  method: HttpMethod,
+  path: string,
+  deref: Deref = createDocumentDeref(doc),
+  source?: "paths" | "webhooks",
+): string {
+  const op =
+    source === "webhooks"
+      ? doc.webhooks?.[path]?.[method]
+      : source === "paths"
+        ? doc.paths?.[path]?.[method]
+        : (doc.paths?.[path]?.[method] ?? doc.webhooks?.[path]?.[method]);
   if (!op) return "";
 
   const sections: string[] = [];

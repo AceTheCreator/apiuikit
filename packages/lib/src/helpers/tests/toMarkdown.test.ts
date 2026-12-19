@@ -445,6 +445,62 @@ describe("openApiToMarkdown", () => {
       });
       expect(md).toContain("#### `address`");
     });
+
+    it("falls back to doc.webhooks and honors explicit paths vs webhooks source", () => {
+      const petSchema = { type: "object", properties: { name: { type: "string" } } };
+      const mixedDoc = {
+        openapi: "3.1.0",
+        info: { title: "Pet Store", version: "1.0.0" },
+        servers: [{ url: "https://api.example.com" }],
+        paths: {
+          sharedEvent: {
+            post: {
+              summary: "Path endpoint summary",
+              responses: { "200": { description: "OK" } },
+            },
+          },
+        },
+        webhooks: {
+          sharedEvent: {
+            post: {
+              summary: "Webhook event summary",
+              description: "Dispatched when a pet arrives.",
+              requestBody: {
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: { pet: { $ref: "#/components/schemas/Pet" } },
+                    },
+                  },
+                },
+              },
+              responses: { "200": { description: "Acknowledged" } },
+            },
+          },
+          newPet: {
+            post: {
+              summary: "New pet notification",
+              responses: { "204": { description: "No content" } },
+            },
+          },
+        },
+        components: { schemas: { Pet: petSchema } },
+      } as unknown as OpenAPIDocumentData;
+
+      const defaultWebhookMd = openApiEndpointToMarkdown(mixedDoc, "post", "newPet", noopDeref);
+      expect(defaultWebhookMd).toContain("### POST `newPet`");
+      expect(defaultWebhookMd).toContain("New pet notification");
+
+      const explicitWebhookMd = openApiEndpointToMarkdown(mixedDoc, "post", "sharedEvent", undefined, "webhooks");
+      expect(explicitWebhookMd).toContain("Webhook event summary");
+      expect(explicitWebhookMd).not.toContain("Path endpoint summary");
+      expect(explicitWebhookMd).toContain("#### `Pet`");
+
+      const explicitPathMd = openApiEndpointToMarkdown(mixedDoc, "post", "sharedEvent", noopDeref, "paths");
+      expect(explicitPathMd).toContain("Path endpoint summary");
+      expect(explicitPathMd).not.toContain("Webhook event summary");
+    });
   });
 
   describe("security schemes", () => {

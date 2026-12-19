@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OpenAPI from "../OpenAPI";
 import { definePlugin } from "../../../plugins/types";
@@ -300,6 +300,23 @@ describe("OpenAPI", () => {
       render(<OpenAPI openapi={asDoc(withWebhooks)} config={{ show: { webhooks: false } }} />);
 
       expect(screen.queryByRole("tab", { name: "Webhooks" })).not.toBeInTheDocument();
+    });
+
+    it("renders the Agent Prompt code sample for a webhook operation", async () => {
+      render(<OpenAPI openapi={asDoc(withWebhooks)} />);
+
+      fireEvent.click(screen.getByRole("tab", { name: "Webhooks" }));
+      fireEvent.click(screen.getByRole("button", { name: "POST newPet" }));
+
+      const container = await waitFor(() => {
+        const el = document.getElementById("webhook-post newPet-code-samples");
+        expect(el).not.toBeNull();
+        return el!;
+      });
+
+      const codeSamples = within(container);
+      expect(codeSamples.getByText("POST `newPet`", { exact: false })).toBeInTheDocument();
+      expect(codeSamples.getByText("Sent when a pet is added to the store.", { exact: false })).toBeInTheDocument();
     });
   });
 
