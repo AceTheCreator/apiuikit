@@ -3,14 +3,19 @@ import { highlightSearchMatch } from "../helpers/textHighlight";
 
 export interface ActiveHighlight {
   targetId: string;
+  /** Element id to scroll into view instead of `targetId` (e.g. an operation's table row behind a SidePanel detail block). */
+  scrollTargetId?: string;
+  /** Vertical alignment passed to `scrollIntoView` (defaults to `"start"`). */
+  scrollBlock?: ScrollLogicalPosition;
   query: string;
   highlight: boolean;
 }
 
 /**
- * Scrolls to and highlights a search result's target element once it exists
- * in the DOM, retrying since the target may not be rendered yet (e.g. the tab
- * holding it just changed). Shared behind both AsyncAPI/Layout.tsx and
+ * Scrolls to `scrollTargetId ?? targetId` and highlights a search result's
+ * `targetId` element once each exists in the DOM, retrying since a target may
+ * not be rendered yet (e.g. the tab holding it just changed or the SidePanel
+ * detail mounted asynchronously). Shared behind both AsyncAPI/Layout.tsx and
  * OpenAPI/Layout.tsx, which otherwise duplicated this effect verbatim.
  *
  * `deps` should list every piece of state that changes which DOM subtree is
@@ -20,29 +25,44 @@ export interface ActiveHighlight {
  * call site, same as any other hook dependency list.
  */
 export function useSearchResultFocus(activeHighlight: ActiveHighlight | null, deps: readonly unknown[]) {
-  const lastScrolledIdRef = useRef<string | null>(null);
+  const lastScrolledHighlightRef = useRef<ActiveHighlight | null>(null);
 
   useEffect(() => {
     if (!activeHighlight) return;
-    const { targetId, query, highlight } = activeHighlight;
+    const {
+      targetId,
+      scrollTargetId = targetId,
+      scrollBlock = "start",
+      query,
+      highlight,
+    } = activeHighlight;
     let cancelled = false;
 
-    const findWrapper = (attempt: number) => {
-      if (cancelled) return;
-      const target = document.getElementById(targetId);
-      if (!target) {
-        if (attempt < 40) setTimeout(() => findWrapper(attempt + 1), 50);
-        return;
-      }
-      if (lastScrolledIdRef.current !== targetId) {
-        try {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
-        } catch {
-          // ignore, highlighting still proceeds below
+    const waitForElement = (elementId: string, onFound: (element: HTMLElement) => void) => {
+      let attempt = 0;
+      const poll = () => {
+        if (cancelled) return;
+        const element = document.getElementById(elementId);
+        if (element) {
+          onFound(element);
+          return;
         }
-        lastScrolledIdRef.current = targetId;
+        if (attempt < 40) {
+          attempt += 1;
+          setTimeout(poll, 50);
+        }
+      };
+      setTimeout(poll, 50);
+    };
+
+    const scrollIntoViewOnce = (element: HTMLElement) => {
+      if (lastScrolledHighlightRef.current === activeHighlight) return;
+      try {
+        element.scrollIntoView({ behavior: "smooth", block: scrollBlock });
+      } catch {
+        // ignore, highlighting still proceeds below
       }
-      if (highlight) refreshHighlight(0);
+      lastScrolledHighlightRef.current = activeHighlight;
     };
 
     const refreshHighlight = (attempt: number) => {
@@ -52,7 +72,18 @@ export function useSearchResultFocus(activeHighlight: ActiveHighlight | null, de
       if (attempt < 6) setTimeout(() => refreshHighlight(attempt + 1), 100);
     };
 
-    setTimeout(() => findWrapper(0), 50);
+    if (scrollTargetId === targetId) {
+      waitForElement(targetId, (target) => {
+        scrollIntoViewOnce(target);
+        if (highlight) refreshHighlight(0);
+      });
+    } else {
+      waitForElement(scrollTargetId, scrollIntoViewOnce);
+      if (highlight) {
+        waitForElement(targetId, () => refreshHighlight(0));
+      }
+    }
+
     return () => {
       cancelled = true;
     };

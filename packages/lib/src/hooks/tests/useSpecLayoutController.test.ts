@@ -151,4 +151,72 @@ describe("useSpecLayoutController", () => {
       expect(target.scrollIntoView).not.toHaveBeenCalled();
     });
   });
+
+  describe("search result scroll target", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      document.body.innerHTML = "";
+    });
+
+    it("scrolls the main list row into view for endpoint search results instead of the detail panel", () => {
+      const row = document.createElement("div");
+      row.id = "endpoints-get /pets";
+      row.scrollIntoView = vi.fn();
+      const detail = document.createElement("div");
+      detail.id = "endpoints-get /pets-detail";
+      detail.scrollIntoView = vi.fn();
+      document.body.append(row, detail);
+
+      const { result } = setup({ searchQuery: "pets", getTargetId });
+
+      act(() => {
+        result.current.handleSearchSelect({
+          id: "endpoints-get /pets",
+          targetId: "endpoints-get /pets-detail",
+          tab: "endpoints",
+          key: "get /pets",
+          label: "GET /pets",
+          detail: "List pets",
+          text: "get /pets",
+        } as never);
+      });
+      act(() => vi.advanceTimersByTime(200));
+
+      expect(row.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+      expect(detail.scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("re-scrolls when the same search result is clicked again", () => {
+      const row = document.createElement("div");
+      row.id = "endpoints-get /pets";
+      row.scrollIntoView = vi.fn();
+      const detail = document.createElement("div");
+      detail.id = "endpoints-get /pets-detail";
+      detail.scrollIntoView = vi.fn();
+      document.body.append(row, detail);
+
+      const { result } = setup({ searchQuery: "pets", getTargetId });
+      const entry = {
+        id: "endpoints-get /pets",
+        targetId: "endpoints-get /pets-detail",
+        tab: "endpoints",
+        key: "get /pets",
+        label: "GET /pets",
+        detail: "List pets",
+        text: "get /pets",
+      } as never;
+
+      act(() => result.current.handleSearchSelect(entry));
+      act(() => vi.advanceTimersByTime(200));
+      expect(row.scrollIntoView).toHaveBeenCalledTimes(1);
+
+      act(() => result.current.handleSearchSelect(entry));
+      act(() => vi.advanceTimersByTime(200));
+      expect(row.scrollIntoView).toHaveBeenCalledTimes(2);
+    });
+  });
 });
