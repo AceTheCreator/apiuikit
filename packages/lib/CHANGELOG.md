@@ -1,5 +1,11 @@
 # apiuikit
 
+## 2.5.4
+
+### Patch Changes
+
+- fa583cb: Scroll the clicked endpoint, webhook, or AsyncAPI operation row into view in the main list when selecting a search result, while preserving match highlighting inside its SidePanel.
+
 ## 2.5.3
 
 ### Patch Changes
