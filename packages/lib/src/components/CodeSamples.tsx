@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useDocumentContext } from "../contexts";
 import { CodeBlock } from "./CodeBlock";
 import { generateSchemaExample } from "../helpers/schemaExample";
+import { isBinaryMediaType } from "../helpers/exampleSchema";
 import {
   buildHarRequest,
   DEFAULT_CODE_SAMPLE_CLIENT,
@@ -44,7 +45,7 @@ export function CodeSamples({ method, path, parameters, requestBody, security, i
   useEffect(() => {
     setGeneratedBody(undefined);
     if (!media || media.authorExample !== undefined) return;
-    if (!media.schema && !media.contentType) return;
+    if (!media.schema && !isBinaryMediaType(media.contentType)) return;
     let cancelled = false;
     generateSchemaExample(
       (media.schema ?? {}) as Record<string, unknown>,
@@ -84,8 +85,9 @@ export function CodeSamples({ method, path, parameters, requestBody, security, i
         securitySchemes: doc.components?.securitySchemes,
         media,
         resolvedBodyValue: media?.authorExample ?? generatedBody,
+        deref,
       }),
-    [method, path, doc.servers, parameters, security, doc.components?.securitySchemes, media, generatedBody],
+    [method, path, doc.servers, parameters, security, doc.components?.securitySchemes, media, generatedBody, deref],
   );
 
   // The dropdown's "Agent Prompt" entry (httpsnippet's `agent`/`prompt`

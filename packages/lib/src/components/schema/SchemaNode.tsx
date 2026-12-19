@@ -99,14 +99,15 @@ export default function SchemaNode({
   const isFocusTarget = isOnFocusPath && focusTokens!.length === 0;
   const rowId = isFocusTarget ? focusId ?? undefined : undefined;
 
-  const [expanded, setExpanded] = useState(defaultExpanded || isOnFocusPath);
+  const startsExpanded = defaultExpanded || isOnFocusPath || depth < 0;
+  const [expanded, setExpanded] = useState(startsExpanded);
   // When `defaultExpanded` changes after mount (e.g. a live `expand.schemas` config
   // edit), re-apply it to every node, overriding manual toggles made under the old
   // default. Adjusted during render so the old state never paints.
   const [prevDefaultExpanded, setPrevDefaultExpanded] = useState(defaultExpanded);
   if (prevDefaultExpanded !== defaultExpanded) {
     setPrevDefaultExpanded(defaultExpanded);
-    setExpanded(defaultExpanded || isOnFocusPath);
+    setExpanded(startsExpanded);
   }
   // A later search selection can target a node already on screen — force it open.
   useEffect(() => {

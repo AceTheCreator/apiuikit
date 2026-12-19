@@ -1,5 +1,6 @@
 import {
   extendExampleSchema,
+  hasExplicitExampleHint,
   resolveBinaryPayload,
   type JsonSchema,
 } from "./exampleSchema";
@@ -20,7 +21,10 @@ export async function generateSchemaExample(
   if (Array.isArray(schema.examples) && schema.examples.length > 0) {
     return schema.examples[0];
   }
-  if (resolveBinaryPayload(schema, deref, mediaType)) {
+  if (
+    !hasExplicitExampleHint(schema, deref) &&
+    resolveBinaryPayload(schema, deref, mediaType)
+  ) {
     return "<binary>";
   }
   try {

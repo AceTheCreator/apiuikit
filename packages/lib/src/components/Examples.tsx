@@ -3,6 +3,7 @@ import { CodeBlock } from "./CodeBlock";
 import { useAsyncAPIDocument } from "../contexts";
 import {
   extendExampleSchema,
+  hasExplicitExampleHint,
   resolveBinaryPayload,
   type JsonSchema,
 } from "../helpers/exampleSchema";
@@ -53,7 +54,9 @@ export function Examples({
   const { deref } = useAsyncAPIDocument();
   const binaryInfo = useMemo(
     () =>
-      hasProvidedExample ? null : resolveBinaryPayload(schema, deref, mediaType),
+      hasProvidedExample || hasExplicitExampleHint(schema, deref)
+        ? null
+        : resolveBinaryPayload(schema, deref, mediaType),
     [hasProvidedExample, schema, deref, mediaType],
   );
   const isBinary = binaryInfo !== null;
