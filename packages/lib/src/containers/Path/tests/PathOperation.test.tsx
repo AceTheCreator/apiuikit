@@ -768,3 +768,49 @@ describe("PathOperation operation supplementary slot", () => {
     expect(screen.getByText(/annotation for/)).not.toBeVisible();
   });
 });
+
+describe("PathOperation binary & primitive bodies", () => {
+  it("renders Binary payload on Example and a visible Body binary row on Schema for application/octet-stream", () => {
+    const uploadOp: OpenAPIOperationData = {
+      operationId: "uploadDeployFile",
+      requestBody: {
+        required: true,
+        content: {
+          "application/octet-stream": {
+            schema: { type: "string", format: "binary" },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "OK",
+          content: {
+            "application/octet-stream": {
+              schema: { type: "string", format: "binary" },
+            },
+          },
+        },
+      },
+    };
+
+    render(
+      withContext(
+        <PathOperation method="put" path="/deploys/{deploy_id}/files/{path}" op={uploadOp} id="put /deploys/{deploy_id}/files/{path}" />,
+      ),
+    );
+
+    expect(screen.getByText(/Request Body \(application\/octet-stream\)/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Binary payload" })).toBeInTheDocument();
+    expect(screen.getByText("Binary payload")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Schema" }));
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.getByText("binary")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "response" }));
+    expect(screen.getByRole("region", { name: "Binary payload" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Schema" }));
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.getByText("binary")).toBeInTheDocument();
+  });
+});

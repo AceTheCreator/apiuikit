@@ -125,6 +125,84 @@ describe("buildHarRequest + generateSnippet", () => {
     expect(python).toContain("Fido");
   });
 
+  it("preserves raw placeholder text without extra JSON quotes for binary octet-stream payloads", () => {
+    const harRequest = buildHarRequest({
+      method: "put",
+      path: "/deploys/{deploy_id}/files/{path}",
+      servers: [{ url: "https://api.netlify.com/api/v1" }],
+      parameters: [],
+      security: [],
+      securitySchemes: undefined,
+      media: {
+        contentType: "application/octet-stream",
+        schema: { type: "string", format: "binary" },
+      },
+      resolvedBodyValue: "<binary>",
+    });
+
+    expect(harRequest.postData).toEqual({
+      mimeType: "application/octet-stream",
+      text: "<binary>",
+    });
+  });
+
+  it("keeps JSON.stringify serialization for application/json and +json media types even when schema is format: binary", () => {
+    const jsonBinary = buildHarRequest({
+      method: "post",
+      path: "/upload",
+      servers: [{ url: "https://api.example.com" }],
+      parameters: [],
+      security: [],
+      securitySchemes: undefined,
+      media: {
+        contentType: "application/json",
+        schema: { type: "string", format: "binary" },
+      },
+      resolvedBodyValue: "<binary>",
+    });
+    expect(jsonBinary.postData).toEqual({
+      mimeType: "application/json",
+      text: '"<binary>"',
+    });
+
+    const plusJsonExample = buildHarRequest({
+      method: "post",
+      path: "/problem",
+      servers: [{ url: "https://api.example.com" }],
+      parameters: [],
+      security: [],
+      securitySchemes: undefined,
+      media: {
+        contentType: "application/problem+json; charset=utf-8",
+        schema: { type: "string", format: "binary" },
+        authorExample: "abc",
+      },
+      resolvedBodyValue: "abc",
+    });
+    expect(plusJsonExample.postData).toEqual({
+      mimeType: "application/problem+json; charset=utf-8",
+      text: '"abc"',
+    });
+
+    const octetExample = buildHarRequest({
+      method: "put",
+      path: "/upload",
+      servers: [{ url: "https://api.example.com" }],
+      parameters: [],
+      security: [],
+      securitySchemes: undefined,
+      media: {
+        contentType: "application/octet-stream",
+        schema: { type: "string", format: "binary", example: "abc" },
+      },
+      resolvedBodyValue: "abc",
+    });
+    expect(octetExample.postData).toEqual({
+      mimeType: "application/octet-stream",
+      text: "abc",
+    });
+  });
+
   it("fails soft (empty string) for an unsupported target/client pair rather than throwing", () => {
     const harRequest = buildHarRequest({
       method: "get",

@@ -1,10 +1,166 @@
 export type JsonSchema = Record<string, unknown>;
 
+export interface BinaryPayloadInfo {
+  format: string;
+  mediaType?: string;
+  description?: string;
+}
+
+const BINARY_MEDIA_TYPES = new Set([
+  "application/octet-stream",
+  "application/pdf",
+  "application/zip",
+]);
+
+const NON_EMPTY_SCHEMA_KEYS = new Set([
+  "type",
+  "properties",
+  "items",
+  "prefixItems",
+  "additionalItems",
+  "oneOf",
+  "anyOf",
+  "allOf",
+  "additionalProperties",
+  "patternProperties",
+  "propertyNames",
+  "enum",
+  "const",
+  "not",
+  "if",
+  "$ref",
+]);
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function includesType(schema: JsonSchema, type: string): boolean {
   return schema.type === type || (Array.isArray(schema.type) && schema.type.includes(type));
+}
+
+export function isBinaryMediaType(mediaType?: string): boolean {
+  if (!mediaType) return false;
+  const normalized = mediaType.split(";")[0].trim().toLowerCase();
+  return (
+    BINARY_MEDIA_TYPES.has(normalized) ||
+    normalized.startsWith("image/") ||
+    normalized.startsWith("audio/") ||
+    normalized.startsWith("video/")
+  );
+}
+
+function isNonBinaryContentEncoding(schema: JsonSchema): boolean {
+  if (typeof schema.contentEncoding !== "string") return false;
+  const encoding = schema.contentEncoding.trim().toLowerCase();
+  return encoding.length > 0 && encoding !== "binary";
+}
+
+/** True when a schema node explicitly models raw binary octets rather than JSON or text encodings. */
+export function isBinarySchemaNode(schema: JsonSchema): boolean {
+  if (isNonBinaryContentEncoding(schema) || schema.format === "byte") {
+    return false;
+  }
+  if (schema.format === "binary" || schema.contentEncoding === "binary") return true;
+  const mediaType =
+    typeof schema.contentMediaType === "string"
+      ? schema.contentMediaType.split(";")[0].trim().toLowerCase()
+      : undefined;
+  if (
+    mediaType === "application/octet-stream" &&
+    (!schema.type || includesType(schema, "string"))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isUntypedEmptySchema(schema: JsonSchema): boolean {
+  return !Object.keys(schema).some((key) => NON_EMPTY_SCHEMA_KEYS.has(key));
+}
+
+/**
+ * Resolves whether a schema (following `$ref` safely) and optional media type
+ * represent a binary payload rather than a JSON-generable example.
+ */
+export function resolveBinaryPayload(
+  schema: JsonSchema | undefined,
+  deref: (ref: string) => unknown = () => undefined,
+  mediaType?: string,
+  refStack: ReadonlySet<string> = new Set<string>(),
+): BinaryPayloadInfo | null {
+  if (!schema || !isRecord(schema)) {
+    return isBinaryMediaType(mediaType) ? { format: "binary", mediaType } : null;
+  }
+
+  if (typeof schema.$ref === "string") {
+    if (refStack.has(schema.$ref)) return null;
+    const target = deref(schema.$ref);
+    if (!isRecord(target)) return null;
+    const next = resolveBinaryPayload(target, deref, mediaType, new Set(refStack).add(schema.$ref));
+    if (!next) return null;
+    return {
+      ...next,
+      description:
+        typeof schema.description === "string" ? schema.description : next.description,
+    };
+  }
+
+  if (isNonBinaryContentEncoding(schema) || schema.format === "byte") {
+    return null;
+  }
+
+  if (isBinarySchemaNode(schema)) {
+    const format =
+      typeof schema.format === "string"
+        ? schema.format
+        : typeof schema.contentEncoding === "string"
+          ? schema.contentEncoding
+          : "binary";
+    return {
+      format,
+      mediaType,
+      description: typeof schema.description === "string" ? schema.description : undefined,
+    };
+  }
+
+  if (isBinaryMediaType(mediaType) && isUntypedEmptySchema(schema)) {
+    return {
+      format: "binary",
+      mediaType,
+      description: typeof schema.description === "string" ? schema.description : undefined,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * True when `schema` (following `$ref` safely via `deref`) declares an explicit
+ * example value (`example`, non-empty `examples`, `enum`, or `const`).
+ */
+export function hasExplicitExampleHint(
+  schema: JsonSchema | undefined,
+  deref: (ref: string) => unknown = () => undefined,
+  refStack: ReadonlySet<string> = new Set<string>(),
+): boolean {
+  if (!schema || !isRecord(schema)) return false;
+  if (
+    schema.example !== undefined ||
+    (Array.isArray(schema.examples)
+      ? schema.examples.length > 0
+      : schema.examples !== undefined) ||
+    schema.enum !== undefined ||
+    schema.const !== undefined
+  ) {
+    return true;
+  }
+  if (typeof schema.$ref === "string") {
+    if (refStack.has(schema.$ref)) return false;
+    const target = deref(schema.$ref);
+    if (!isRecord(target)) return false;
+    return hasExplicitExampleHint(target, deref, new Set(refStack).add(schema.$ref));
+  }
+  return false;
 }
 
 /**
@@ -74,10 +230,13 @@ export function extendExampleSchema(
       for (const [key, value] of Object.entries(schema.properties as Record<string, JsonSchema>)) {
         const isIdField = /id$/i.test(key) && value.type === "string" && !value.format && !value.examples;
         const isPlainString = value.type === "string" && !value.format && !value.examples && !value.enum;
+        const isBinaryField = isBinarySchemaNode(value) && !hasExplicitExampleHint(value, deref, refStack);
         enriched[key] = isIdField
           ? { ...value, format: "uuid" }
           : isPlainString
           ? { ...value, examples: ["string"] }
+          : isBinaryField
+          ? { ...value, examples: ["<binary>"] }
           : extendExampleSchema(value, deref, active, refStack);
       }
       return { ...schema, properties: enriched };
@@ -93,6 +252,10 @@ export function extendExampleSchema(
     } finally {
       active.delete(schema);
     }
+  }
+
+  if (isBinarySchemaNode(schema) && !hasExplicitExampleHint(schema, deref, refStack)) {
+    return { ...schema, examples: ["<binary>"] };
   }
 
   return schema;
