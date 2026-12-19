@@ -20,6 +20,7 @@ interface ConfigInterface {
     messages?: boolean;
     messageExamples?: boolean;
     schemas?: boolean;
+    themeModeToggler?: boolean;
     tryIt?: boolean;
   };
   expand?: {
@@ -75,7 +76,14 @@ interface ThemeModeColors {
 
   Controls which sections and tabs are rendered. Setting a tab (`operations`, `messages`, `schemas`) to `false` removes it from both the tab bar and the side navigation.
 
-  `search` controls whether the search panel is shown. `schemas`, `messageExamples`, and `tryIt` default to `false`. All other fields default to `true`.
+  `search` controls whether the search panel is shown, and `themeModeToggler` controls whether the built-in light/dark mode toggle button appears beside it. `schemas`, `messageExamples`, `themeModeToggler`, and `tryIt` default to `false`. All other fields default to `true`.
+
+- **show.themeModeToggler?: boolean**
+
+  Shows or hides the built-in light/dark mode toggle button in the document toolbar beside Search. Defaults to `false`.
+
+  - When `false` (default), the button is hidden and the mode always comes from `config.theme`, avoiding conflicts with a host site's native theme toggle (e.g. Docusaurus).
+  - When `true`, the rendered document starts in the mode resolved from `config.theme`, and clicking the toggle manages light/dark mode internally, overriding `config.theme.mode`.
 
 - **show.tryIt?: boolean**
 

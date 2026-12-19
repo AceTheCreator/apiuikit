@@ -52,6 +52,8 @@ interface DocumentContextBase {
    * once and `mode` decides.
    */
   resolvedMode: ResolvedThemeMode;
+  /** Toggles the document between light and dark mode when `show.themeModeToggler` is enabled. */
+  toggleThemeMode?: () => void;
 }
 
 export interface AsyncAPIDocumentContextValue extends DocumentContextBase {
