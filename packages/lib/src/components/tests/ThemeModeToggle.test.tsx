@@ -55,7 +55,11 @@ describe("ThemeModeToggle", () => {
     });
 
     const { container, rerender } = render(
-      <OpenAPI openapi={asOpenAPI(openapiDoc)} config={{ theme: { mode: "dark" } }} plugins={[modeProbe]} />,
+      <OpenAPI
+        openapi={asOpenAPI(openapiDoc)}
+        config={{ show: { themeModeToggler: true }, theme: { mode: "dark" } }}
+        plugins={[modeProbe]}
+      />,
     );
 
     const root = container.querySelector(".apiuikit-root") as HTMLElement;
@@ -73,7 +77,13 @@ describe("ThemeModeToggle", () => {
     expect(darkBtn).toHaveAttribute("aria-pressed", "false");
 
     // Re-rendering with config.theme.mode still "dark" must not overwrite the user's toggle state.
-    rerender(<OpenAPI openapi={asOpenAPI(openapiDoc)} config={{ theme: { mode: "dark" } }} plugins={[modeProbe]} />);
+    rerender(
+      <OpenAPI
+        openapi={asOpenAPI(openapiDoc)}
+        config={{ show: { themeModeToggler: true }, theme: { mode: "dark" } }}
+        plugins={[modeProbe]}
+      />,
+    );
     expect(root.dataset.theme).toBe("light");
     expect(screen.getByTestId("plugin-mode")).toHaveTextContent("light");
     expect(screen.getByRole("button", { name: "Switch to dark mode" })).toBeInTheDocument();
@@ -92,7 +102,10 @@ describe("ThemeModeToggle", () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue(mql));
 
     const { container } = render(
-      <OpenAPI openapi={asOpenAPI(openapiDoc)} config={{ theme: { mode: "system" } }} />,
+      <OpenAPI
+        openapi={asOpenAPI(openapiDoc)}
+        config={{ show: { themeModeToggler: true }, theme: { mode: "system" } }}
+      />,
     );
 
     const root = container.querySelector(".apiuikit-root") as HTMLElement;
@@ -100,6 +113,28 @@ describe("ThemeModeToggle", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
     expect(root.dataset.theme).toBe("light");
+  });
+
+  it("hides the toggle by default and follows config.theme strictly", () => {
+    const { container, rerender } = render(
+      <AsyncAPI
+        asyncapi={asAsyncAPI(asyncapiDoc)}
+        config={{ theme: { mode: "light" } }}
+      />,
+    );
+
+    const root = container.querySelector(".apiuikit-root") as HTMLElement;
+    expect(root.dataset.theme).toBe("light");
+    expect(screen.queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
+
+    rerender(
+      <AsyncAPI
+        asyncapi={asAsyncAPI(asyncapiDoc)}
+        config={{ theme: { mode: "dark" } }}
+      />,
+    );
+    expect(root.dataset.theme).toBe("dark");
+    expect(screen.queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
   });
 
   it("hides the toggle and follows config.theme strictly when show.themeModeToggler is false", () => {
@@ -125,7 +160,10 @@ describe("ThemeModeToggle", () => {
 
   it("reverts to following config.theme if show.themeModeToggler flips from true to false after a toggle", () => {
     const { container, rerender } = render(
-      <OpenAPI openapi={asOpenAPI(openapiDoc)} config={{ theme: { mode: "light" } }} />,
+      <OpenAPI
+        openapi={asOpenAPI(openapiDoc)}
+        config={{ show: { themeModeToggler: true }, theme: { mode: "light" } }}
+      />,
     );
 
     const root = container.querySelector(".apiuikit-root") as HTMLElement;

@@ -68,7 +68,7 @@ export function useDocumentProviderValue<S extends SpecType, D extends object>(
   }, [configuredMarkdownUrl]);
   const pluginSlotRegistry = useMemo(() => createPluginSlotRegistry(plugins), [plugins]);
 
-  const showThemeModeToggler = config.show?.themeModeToggler !== false;
+  const showThemeModeToggler = config.show?.themeModeToggler === true;
   const [modeOverride, setModeOverride] = useState<ResolvedThemeMode | null>(null);
 
   const systemPrefersDark = useSystemColorScheme(
@@ -80,7 +80,7 @@ export function useDocumentProviderValue<S extends SpecType, D extends object>(
   );
   // Initial mode derives from `config.theme`; once the reader clicks the
   // built-in toggle button, internal state wins while the toggler is enabled.
-  // When `show.themeModeToggler` is false, mode always follows `config.theme`.
+  // When `show.themeModeToggler` is false (default), mode always follows `config.theme`.
   const resolvedMode: ResolvedThemeMode = showThemeModeToggler
     ? (modeOverride ?? configResolvedMode)
     : configResolvedMode;

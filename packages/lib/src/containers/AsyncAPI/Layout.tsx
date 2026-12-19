@@ -60,7 +60,7 @@ export default function Layout({ asyncapi, config, plugins, initialLocation, onL
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMarkdownOpen, setIsMarkdownOpen] = useState(false);
   const hasTopControls =
-    show.search !== false || show.copyMarkdown !== false || show.themeModeToggler !== false;
+    show.search !== false || show.copyMarkdown !== false || show.themeModeToggler === true;
   const hasTopLogo = show.info !== false && hasInformationLogo(asyncapi.info);
   // A plugin filling the topbar slot earns the bar its own existence too —
   // otherwise a host that hides both built-in controls (and has no logo)
@@ -149,7 +149,7 @@ export default function Layout({ asyncapi, config, plugins, initialLocation, onL
                 onOpenChange={setIsSearchOpen}
               />
             )}
-            {show.themeModeToggler !== false && <ThemeModeToggle />}
+            {show.themeModeToggler === true && <ThemeModeToggle />}
             {show.copyMarkdown !== false && (
               <MarkdownExportMenu
                 serialize={(deref) => asyncApiToMarkdown(asyncapi, deref)}

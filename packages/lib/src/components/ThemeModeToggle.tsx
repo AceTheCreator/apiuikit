@@ -21,7 +21,7 @@ export default function ThemeModeToggle() {
       title={label}
       aria-label={label}
       aria-pressed={isDark}
-      className="panel-toggle-btn bg-neutral-100 hover:bg-neutral-200"
+      className="panel-toggle-btn bg-neutral-100"
     >
       {isDark ? <SunIcon aria-hidden="true" /> : <MoonIcon aria-hidden="true" />}
     </button>

@@ -110,7 +110,7 @@ export interface ShowConfig {
   codeSamples?: boolean;
   /** The "Copy for LLM" / "View as Markdown" floating button. Defaults to true. */
   copyMarkdown?: boolean;
-  /** The built-in light/dark mode toggle button in the top toolbar. Defaults to true. */
+  /** The built-in light/dark mode toggle button in the top toolbar. Defaults to false. */
   themeModeToggler?: boolean;
   /**
    * The built-in "Try it" panel in the operation side panel's header. For
