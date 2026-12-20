@@ -1,5 +1,13 @@
 # @apiuikit/web-component
 
+## 2.4.2
+
+### Patch Changes
+
+- 8bc74c2: Stack the schema section label above the Example/Schema/JSON toggle on narrow containers so request and response headers wrap cleanly on small screens.
+- Updated dependencies [8bc74c2]
+  - apiuikit@2.5.5
+
 ## 2.4.1
 
 ### Patch Changes

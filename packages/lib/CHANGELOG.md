@@ -1,5 +1,11 @@
 # apiuikit
 
+## 2.5.5
+
+### Patch Changes
+
+- 8bc74c2: Stack the schema section label above the Example/Schema/JSON toggle on narrow containers so request and response headers wrap cleanly on small screens.
+
 ## 2.5.4
 
 ### Patch Changes
