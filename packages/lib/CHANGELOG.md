@@ -1,5 +1,17 @@
 # apiuikit
 
+## 2.5.5
+
+### Patch Changes
+
+- 8bc74c2: Stack the schema section label above the Example/Schema/JSON toggle on narrow containers so request and response headers wrap cleanly on small screens.
+
+## 2.5.4
+
+### Patch Changes
+
+- fa583cb: Scroll the clicked endpoint, webhook, or AsyncAPI operation row into view in the main list when selecting a search result, while preserving match highlighting inside its SidePanel.
+
 ## 2.5.3
 
 ### Patch Changes

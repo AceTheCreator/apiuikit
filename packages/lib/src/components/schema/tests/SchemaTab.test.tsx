@@ -494,4 +494,19 @@ describe("SchemaTabs", () => {
     expect(screen.getByText("Else schema should follow:")).toBeInTheDocument();
     expect(screen.getByText("^prod-")).toBeInTheDocument();
   });
+
+  it("stacks the label above the Example/Schema/JSON toggle on narrow containers", () => {
+    renderTabs({ schema: jsonSchema, label: "Body (application/json)" });
+
+    const tablist = screen.getByRole("tablist", { name: "Schema view toggle" });
+    const header = tablist.parentElement as HTMLElement;
+    expect(header).toHaveClass(
+      "flex",
+      "flex-col",
+      "items-start",
+      "@sm:flex-row",
+      "@sm:items-center",
+      "@sm:justify-between",
+    );
+  });
 });

@@ -48,7 +48,7 @@ export default function TabToggle<T extends string>({
 
   return (
     <div
-      className="inline-flex items-center gap-0.5 p-0.5 bg-neutral-100 rounded-md border border-border"
+      className="inline-flex shrink-0 max-w-full flex-wrap items-center gap-0.5 p-0.5 bg-neutral-100 rounded-md border border-border"
       role="tablist"
       aria-label={ariaLabel}
     >
