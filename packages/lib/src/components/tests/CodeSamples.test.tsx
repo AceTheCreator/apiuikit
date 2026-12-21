@@ -133,4 +133,79 @@ describe("CodeSamples", () => {
     renderCodeSamples(false);
     expect(document.getElementById(PANEL_ID)).toBeNull();
   });
+
+  it("omits request body data when application/json content has no schema, while sending <binary> for schemaless octet-stream", async () => {
+    const { rerender } = render(
+      withContext(
+        true,
+        <CodeSamples
+          method="post"
+          path="/pets"
+          parameters={[]}
+          requestBody={{ content: { "application/json": {} } }}
+          security={[]}
+          id="post /pets"
+        />,
+      ),
+    );
+
+    const select = screen.getByRole("combobox", { name: "Code sample language" });
+    fireEvent.change(select, { target: { value: "shell:curl" } });
+
+    await waitFor(() => {
+      const code = document.getElementById("endpoint-post /pets-code-samples")!.querySelector("code")!.textContent ?? "";
+      expect(code).toContain("curl");
+      expect(code).not.toContain("--data");
+      expect(code).not.toContain("null");
+    });
+
+    rerender(
+      withContext(
+        true,
+        <CodeSamples
+          method="put"
+          path="/upload"
+          parameters={[]}
+          requestBody={{ content: { "application/octet-stream": {} } }}
+          security={[]}
+          id="put /upload"
+        />,
+      ),
+    );
+
+    await waitFor(() => {
+      const code = document.getElementById("endpoint-put /upload-code-samples")!.querySelector("code")!.textContent ?? "";
+      expect(code).toContain("--data '<binary>'");
+    });
+  });
+
+  it("keeps JSON quotes for application/json request bodies even with format: binary schema", async () => {
+    render(
+      withContext(
+        true,
+        <CodeSamples
+          method="post"
+          path="/pets"
+          parameters={[]}
+          requestBody={{
+            content: {
+              "application/json": {
+                schema: { type: "string", format: "binary" },
+              },
+            },
+          }}
+          security={[]}
+          id="post /pets"
+        />,
+      ),
+    );
+
+    const select = screen.getByRole("combobox", { name: "Code sample language" });
+    fireEvent.change(select, { target: { value: "shell:curl" } });
+
+    await waitFor(() => {
+      const code = document.getElementById("endpoint-post /pets-code-samples")!.querySelector("code")!.textContent ?? "";
+      expect(code).toContain('"<binary>"');
+    });
+  });
 });

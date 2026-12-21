@@ -19,6 +19,7 @@ function SchemaTabs({
   conversionError,
   pendingConversion,
   example,
+  mediaType,
   defaultView = "example",
 }: {
   /** JSON Schema to render in the Schema/Example tabs. */
@@ -41,6 +42,8 @@ function SchemaTabs({
   pendingConversion?: boolean;
   /** A real example value declared in the spec (OpenAPI media type `example`/`examples`, or an AsyncAPI message example) — shown as-is on the Example tab instead of auto-generating one. */
   example?: unknown;
+  /** Media type enclosing this schema (e.g. `"application/octet-stream"`), forwarded to Examples to detect binary payloads. */
+  mediaType?: string;
   /**
    * Which view opens first. Defaults to "example", the right call for a body
    * or payload, where a sample value is the most useful thing to see. Pass
@@ -115,7 +118,12 @@ function SchemaTabs({
             <SchemaViewer schema={originalSchema ?? schema} />
           )}
           {tab === "example" && showExample && (
-            <Examples schema={schema as Record<string, unknown>} providedExample={example} />
+            <Examples
+              schema={schema as Record<string, unknown>}
+              providedExample={example}
+              mediaType={mediaType}
+              parentDescription={description}
+            />
           )}
         </>
       )}

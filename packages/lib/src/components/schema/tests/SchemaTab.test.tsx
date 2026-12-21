@@ -285,6 +285,216 @@ describe("SchemaTabs", () => {
     expect(screen.getByText("↩ user")).toBeInTheDocument();
   });
 
+  it("renders a binary payload summary on Example and a non-blank leaf row on Schema for application/octet-stream", () => {
+    renderTabs({
+      schema: { type: "string", format: "binary" },
+      label: "Request Body (application/octet-stream)",
+      rootName: "Body ",
+      mediaType: "application/octet-stream",
+    });
+
+    // Example tab opens by default and renders a clear binary representation instead of random ASCII.
+    expect(screen.getByRole("region", { name: "Binary payload" })).toBeInTheDocument();
+    expect(screen.getByText("Binary payload")).toBeInTheDocument();
+    expect(screen.getByText("application/octet-stream")).toBeInTheDocument();
+    expect(screen.queryByText(/This example is auto generated/i)).not.toBeInTheDocument();
+
+    // Switching to Schema shows the root leaf row instead of rendering blank.
+    fireEvent.click(screen.getByRole("tab", { name: "Schema" }));
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.getByText("binary")).toBeInTheDocument();
+  });
+
+  it("renders scalar schemas referenced through $ref on Schema when rootName suppresses the wrapper", () => {
+    const refDoc = {
+      components: {
+        schemas: {
+          BinaryUpload: {
+            type: "string",
+            format: "binary",
+            description: "Raw file bytes.",
+          },
+        },
+      },
+    };
+    const deref = (ref: string) =>
+      ref === "#/components/schemas/BinaryUpload"
+        ? refDoc.components.schemas.BinaryUpload
+        : undefined;
+
+    render(
+      <AsyncAPIDocumentContext.Provider
+        value={{
+          specType: "asyncapi",
+          document: refDoc as unknown as AsyncAPIDocumentData,
+          deref,
+          portalHost: null,
+          rootElement: null,
+          sidePanelContainment: "component",
+          resolvedMode: "light",
+          defaultSchemaExpanded: true,
+          depthColors: DEFAULT_DEPTH_COLORS,
+          showExtensions: true,
+          showCodeSamples: true,
+        }}
+      >
+        <SchemaTabs
+          schema={{ $ref: "#/components/schemas/BinaryUpload" }}
+          label="Request Body (application/octet-stream)"
+          rootName="Body"
+          mediaType="application/octet-stream"
+        />
+      </AsyncAPIDocumentContext.Provider>,
+    );
+
+    expect(screen.getByText("Raw file bytes.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Schema" }));
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.getByText("binary")).toBeInTheDocument();
+    expect(screen.getByText(/ref: BinaryUpload/)).toBeInTheDocument();
+    expect(screen.getByText("Raw file bytes.")).toBeInTheDocument();
+  });
+
+  it("still shows an author-provided example for format: binary schemas", () => {
+    renderTabs({
+      schema: { type: "string", format: "binary" },
+      label: "Body (application/octet-stream)",
+      rootName: "Body",
+      mediaType: "application/octet-stream",
+      example: "custom-example-bytes",
+    });
+
+    expect(screen.queryByRole("region", { name: "Binary payload" })).not.toBeInTheDocument();
+    expect(screen.getByText(/custom-example-bytes/)).toBeInTheDocument();
+  });
+
+  it("shows schema-declared example and examples on binary schemas instead of the Binary payload card", async () => {
+    const { rerender } = render(
+      <AsyncAPIDocumentContext.Provider
+        value={{
+          specType: "asyncapi",
+          document: {} as AsyncAPIDocumentData,
+          deref: () => undefined,
+          portalHost: null,
+          rootElement: null,
+          sidePanelContainment: "component",
+          resolvedMode: "light",
+          defaultSchemaExpanded: false,
+          depthColors: DEFAULT_DEPTH_COLORS,
+          showExtensions: true,
+          showCodeSamples: true,
+        }}
+      >
+        <SchemaTabs
+          schema={{ type: "string", format: "binary", example: "abc" }}
+          label="Request Body (application/octet-stream)"
+          rootName="Body"
+          mediaType="application/octet-stream"
+        />
+      </AsyncAPIDocumentContext.Provider>,
+    );
+
+    expect(screen.queryByRole("region", { name: "Binary payload" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/"abc"/)).toBeInTheDocument();
+
+    rerender(
+      <AsyncAPIDocumentContext.Provider
+        value={{
+          specType: "asyncapi",
+          document: {} as AsyncAPIDocumentData,
+          deref: () => undefined,
+          portalHost: null,
+          rootElement: null,
+          sidePanelContainment: "component",
+          resolvedMode: "light",
+          defaultSchemaExpanded: false,
+          depthColors: DEFAULT_DEPTH_COLORS,
+          showExtensions: true,
+          showCodeSamples: true,
+        }}
+      >
+        <SchemaTabs
+          schema={{ type: "string", format: "binary", examples: ["xyz"] }}
+          label="Request Body (application/octet-stream)"
+          rootName="Body"
+          mediaType="application/octet-stream"
+        />
+      </AsyncAPIDocumentContext.Provider>,
+    );
+
+    expect(screen.queryByRole("region", { name: "Binary payload" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/"xyz"/)).toBeInTheDocument();
+  });
+
+  it("does not show the Binary payload card for base64 or base64url contentEncoding schemas", async () => {
+    renderTabs({
+      schema: {
+        type: "string",
+        contentEncoding: "base64",
+        contentMediaType: "application/octet-stream",
+      },
+      label: "Body (application/json)",
+      rootName: "Body",
+    });
+
+    expect(screen.queryByRole("region", { name: "Binary payload" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/This example is auto generated/i)).toBeInTheDocument();
+  });
+
+  it("starts root scalar not and if/then/else schemas expanded by default even when defaultSchemaExpanded is false", () => {
+    const providerValue = {
+      specType: "asyncapi" as const,
+      document: {} as AsyncAPIDocumentData,
+      deref: () => undefined,
+      portalHost: null,
+      rootElement: null,
+      sidePanelContainment: "component" as const,
+      resolvedMode: "light" as const,
+      defaultSchemaExpanded: false,
+      depthColors: DEFAULT_DEPTH_COLORS,
+      showExtensions: true,
+      showCodeSamples: true,
+    };
+
+    const { unmount } = render(
+      <AsyncAPIDocumentContext.Provider value={providerValue}>
+        <SchemaTabs
+          schema={{ type: "string", not: { enum: ["admin"] } }}
+          label="Request Body (application/json)"
+          rootName="Body"
+          defaultView="schema"
+        />
+      </AsyncAPIDocumentContext.Provider>,
+    );
+
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.getByText("Should Not match:")).toBeInTheDocument();
+    expect(screen.getByText('"admin"')).toBeInTheDocument();
+    unmount();
+
+    render(
+      <AsyncAPIDocumentContext.Provider value={providerValue}>
+        <SchemaTabs
+          schema={{
+            type: "string",
+            if: { minLength: 5 },
+            then: { pattern: "^prod-" },
+            else: { pattern: "^dev-" },
+          }}
+          label="Request Body (application/json)"
+          rootName="Body"
+          defaultView="schema"
+        />
+      </AsyncAPIDocumentContext.Provider>,
+    );
+
+    expect(screen.getByText("Conditions apply:")).toBeInTheDocument();
+    expect(screen.getByText("If schema matches:")).toBeInTheDocument();
+    expect(screen.getByText("Then schema should follow:")).toBeInTheDocument();
+    expect(screen.getByText("Else schema should follow:")).toBeInTheDocument();
+    expect(screen.getByText("^prod-")).toBeInTheDocument();
+  });
+
   it("stacks the label above the Example/Schema/JSON toggle on narrow containers", () => {
     renderTabs({ schema: jsonSchema, label: "Body (application/json)" });
 
