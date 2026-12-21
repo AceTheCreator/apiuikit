@@ -1,5 +1,13 @@
 # @apiuikit/web-component
 
+## 2.4.3
+
+### Patch Changes
+
+- 4a2fe80: Add an inbuilt light/dark theme mode toggle button beside Search in the document toolbar, configurable via `config.show.themeModeToggler` (defaults to `false`).
+- Updated dependencies [4a2fe80]
+  - apiuikit@2.6.0
+
 ## 2.4.2
 
 ### Patch Changes
