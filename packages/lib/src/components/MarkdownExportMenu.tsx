@@ -112,7 +112,7 @@ export default function MarkdownExportMenu({
         aria-label="Copy as Markdown"
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className="panel-toggle-btn panel-toggle-btn--labeled bg-neutral-100 hover:bg-neutral-200"
+        className="panel-toggle-btn panel-toggle-btn--labeled bg-neutral-100"
       >
         {copied ? (
           <IconCheck className="w-4 h-4 shrink-0 text-green-600" />

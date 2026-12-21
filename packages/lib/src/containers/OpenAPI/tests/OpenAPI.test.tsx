@@ -474,6 +474,7 @@ describe("OpenAPI", () => {
       const masthead = screen.getByLabelText("Document toolbar");
       expect(within(masthead).getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
       expect(within(masthead).queryByPlaceholderText("Search document...")).not.toBeInTheDocument();
+      expect(within(masthead).queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
     });
 
     it("hides the top bar entirely when it has no controls, no logo, and no topbar plugin", () => {
@@ -485,6 +486,24 @@ describe("OpenAPI", () => {
       );
 
       expect(screen.queryByLabelText("Document toolbar")).not.toBeInTheDocument();
+    });
+
+    it("hides the theme mode toggle by default and renders it beside search when enabled", () => {
+      const { rerender } = render(<OpenAPI openapi={asDoc(exampleDoc)} />);
+
+      const masthead = screen.getByLabelText("Document toolbar");
+      expect(within(masthead).getByRole("button", { name: "Search" })).toBeInTheDocument();
+      expect(within(masthead).queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
+
+      rerender(<OpenAPI openapi={asDoc(exampleDoc)} config={{ show: { themeModeToggler: true } }} />);
+
+      const searchBtn = within(masthead).getByRole("button", { name: "Search" });
+      const toggleBtn = within(masthead).getByRole("button", { name: "Switch to dark mode" });
+      const copyBtn = within(masthead).getByRole("button", { name: "Copy as Markdown" });
+      for (const btn of [searchBtn, toggleBtn, copyBtn]) {
+        expect(btn).toHaveClass("panel-toggle-btn", "bg-neutral-100");
+        expect(btn).not.toHaveClass("hover:bg-neutral-200");
+      }
     });
   });
 
