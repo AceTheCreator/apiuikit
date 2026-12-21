@@ -611,6 +611,7 @@ export default function PathOperation({
               requestBody={op.requestBody}
               security={security}
               id={id}
+              idPrefix={idPrefix}
             />
           </Suspense>
 
