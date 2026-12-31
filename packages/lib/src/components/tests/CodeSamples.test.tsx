@@ -27,6 +27,15 @@ const testDocument: OpenAPIDocumentData = {
       },
     },
   },
+  webhooks: {
+    petAdded: {
+      post: {
+        summary: "Pet added event",
+        description: "Delivered when a new pet is registered.",
+        responses: { "200": { description: "Acknowledged" } },
+      },
+    },
+  },
 };
 
 const PANEL_ID = "endpoint-get /pets/{petId}-code-samples";
@@ -207,5 +216,28 @@ describe("CodeSamples", () => {
       const code = document.getElementById("endpoint-post /pets-code-samples")!.querySelector("code")!.textContent ?? "";
       expect(code).toContain('"<binary>"');
     });
+  });
+
+  it("renders the constructed webhook Markdown and webhook-prefixed container id for idPrefix='webhook'", () => {
+    render(
+      withContext(
+        true,
+        <CodeSamples
+          method="post"
+          path="petAdded"
+          parameters={[]}
+          security={[]}
+          id="post petAdded"
+          idPrefix="webhook"
+        />,
+      ),
+    );
+
+    const webhookPanel = document.getElementById("webhook-post petAdded-code-samples");
+    expect(webhookPanel).not.toBeNull();
+    const panel = within(webhookPanel!);
+    expect(panel.getByText("**Version:** 1.0.0", { exact: false })).toBeInTheDocument();
+    expect(panel.getByText("POST `petAdded`", { exact: false })).toBeInTheDocument();
+    expect(panel.getByText("Pet added event", { exact: false })).toBeInTheDocument();
   });
 });
