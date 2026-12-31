@@ -1,5 +1,13 @@
 # @apiuikit/web-component
 
+## 2.4.5
+
+### Patch Changes
+
+- 15fc87a: Look up operations under `doc.webhooks` in `openApiEndpointToMarkdown` and pass `idPrefix` through `PathOperation` to `CodeSamples`, so the Agent Prompt code sample renders for OpenAPI webhooks too.
+- Updated dependencies [15fc87a]
+  - apiuikit@2.6.2
+
 ## 2.4.4
 
 ### Patch Changes
