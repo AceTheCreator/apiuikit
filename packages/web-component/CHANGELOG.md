@@ -1,5 +1,13 @@
 # @apiuikit/web-component
 
+## 2.4.4
+
+### Patch Changes
+
+- eb9f778: Render root primitive and binary (`application/octet-stream` / `format: "binary"`) schemas in the Schema tree instead of returning `null`, and display a dedicated Binary payload representation instead of random ASCII strings on the Example tab and in generated request samples.
+- Updated dependencies [eb9f778]
+  - apiuikit@2.6.1
+
 ## 2.4.3
 
 ### Patch Changes
