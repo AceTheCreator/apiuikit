@@ -14,8 +14,10 @@ import {
 
 export interface SchemaTreeProps {
   schema: unknown;
-  /** When set, the name is assumed shown by the parent — the root row is skipped and children render directly. */
+  /** When set, the name is assumed shown by the parent — the root row is skipped and structured children render directly. */
   rootName?: string;
+  /** Omit the fallback leaf row when the root schema is a non-expandable scalar (used by SchemaCard, whose header already displays name/type/description). */
+  suppressScalarRoot?: boolean;
   className?: string;
   /** Remaining steps toward a search-selected node — see SchemaNode's own doc. */
   focusTokens?: string[] | null;
@@ -27,6 +29,7 @@ export interface SchemaTreeProps {
 export default function SchemaTree({
   schema,
   rootName,
+  suppressScalarRoot = false,
   className = "",
   focusTokens = null,
   focusId = null,
@@ -56,30 +59,32 @@ export default function SchemaTree({
   const expandable = hasExpandableContent(flattenedNode, deref);
 
   if (!expandable && !node.$ref) {
-    if (suppressRootRow) {
-      if (flattenedNode.type === "array" || flattenedNode.items) {
-        return (
-          <div className={className}>
-            <SchemaNode
-              schema={node}
-              path={initialPath}
-              depth={0}
-              refStack={refStack}
-              deref={deref}
-              defaultExpanded={defaultSchemaExpanded}
-              focusTokens={focusTokens}
-              focusId={focusId}
-            />
-          </div>
-        );
-      }
+    if (suppressRootRow && (flattenedNode.type === "array" || flattenedNode.items)) {
+      return (
+        <div className={className}>
+          <SchemaNode
+            schema={node}
+            path={initialPath.trim() || "schema"}
+            depth={0}
+            refStack={refStack}
+            deref={deref}
+            defaultExpanded={defaultSchemaExpanded}
+            focusTokens={focusTokens}
+            focusId={focusId}
+          />
+        </div>
+      );
+    }
+
+    if (suppressRootRow && suppressScalarRoot) {
       return null;
     }
 
+    const displayPath = initialPath.trim() || "schema";
     const arrayPath =
       flattenedNode.type === "array" || flattenedNode.items
-        ? `${initialPath}[]`
-        : initialPath;
+        ? `${displayPath}[]`
+        : displayPath;
 
     const itemSchema = getItemSchema(flattenedNode);
     const resolvedItem =
@@ -90,6 +95,7 @@ export default function SchemaTree({
     return (
       <div className={className}>
         <SchemaTreeRow
+          id={focusId ?? undefined}
           path={arrayPath}
           depth={0}
           schema={flattenedNode}
@@ -122,6 +128,7 @@ export default function SchemaTree({
         refStack={refStack}
         deref={deref}
         suppressRow={suppressRootRow}
+        suppressScalarRow={suppressRootRow && suppressScalarRoot}
         defaultExpanded={defaultSchemaExpanded}
         focusTokens={focusTokens}
         focusId={focusId}

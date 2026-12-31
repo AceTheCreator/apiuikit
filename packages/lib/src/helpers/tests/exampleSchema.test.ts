@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { extendExampleSchema, JsonSchema } from "../exampleSchema";
+import {
+  extendExampleSchema,
+  hasExplicitExampleHint,
+  isBinarySchemaNode,
+  JsonSchema,
+  resolveBinaryPayload,
+} from "../exampleSchema";
 
 /** Pointer-walking deref against a fixture document, mirroring the runtime one. */
 const makeDeref = (doc: Record<string, unknown>) => (refPath: string): unknown => {
@@ -140,5 +146,108 @@ describe("extendExampleSchema", () => {
 
     expect(props.userId.format).toBe("uuid");
     expect(props.name.examples).toEqual(["string"]);
+  });
+
+  it("uses a clear <binary> placeholder for format: binary schemas instead of leaving them unhinted", () => {
+    const nested: JsonSchema = {
+      type: "object",
+      properties: {
+        zip: { type: "string", format: "binary" },
+        customBinary: { type: "string", format: "binary", example: "custom" },
+      },
+    };
+
+    const nestedResult = extendExampleSchema(nested);
+    const props = nestedResult.properties as Record<string, JsonSchema>;
+    expect(props.zip.examples).toEqual(["<binary>"]);
+    expect(props.customBinary.examples).toBeUndefined();
+
+    const rootResult = extendExampleSchema({ type: "string", format: "binary" });
+    expect(rootResult.examples).toEqual(["<binary>"]);
+  });
+});
+
+describe("resolveBinaryPayload", () => {
+  it("recognizes explicit binary format and contentEncoding schemas (direct and via $ref)", () => {
+    expect(resolveBinaryPayload({ type: "string", format: "binary" }, undefined, "application/octet-stream")).toEqual({
+      format: "binary",
+      mediaType: "application/octet-stream",
+      description: undefined,
+    });
+
+    const docs = {
+      components: {
+        schemas: {
+          RawFile: { type: "string", format: "binary", description: "File bytes." },
+        },
+      },
+    };
+    const deref = (ref: string) =>
+      ref === "#/components/schemas/RawFile" ? docs.components.schemas.RawFile : undefined;
+
+    expect(resolveBinaryPayload({ $ref: "#/components/schemas/RawFile" }, deref)).toEqual({
+      format: "binary",
+      mediaType: undefined,
+      description: "File bytes.",
+    });
+  });
+
+  it("treats untyped empty schemas as binary only when paired with a binary media type", () => {
+    expect(resolveBinaryPayload({}, undefined, "application/octet-stream")).toEqual({
+      format: "binary",
+      mediaType: "application/octet-stream",
+      description: undefined,
+    });
+    expect(resolveBinaryPayload({}, undefined, "application/json")).toBeNull();
+    // Structured objects under application/octet-stream (such as Protobuf messages) are not raw binary blobs.
+    expect(
+      resolveBinaryPayload(
+        { type: "object", properties: { lumens: { type: "integer" } } },
+        undefined,
+        "application/octet-stream",
+      ),
+    ).toBeNull();
+  });
+
+  it("does not treat base64, base64url, or other text encodings as raw binary payloads", () => {
+    const base64Schema = {
+      type: "string",
+      contentEncoding: "base64",
+      contentMediaType: "application/octet-stream",
+    };
+    const base64urlSchema = {
+      type: "string",
+      contentEncoding: "base64url",
+      contentMediaType: "application/octet-stream",
+    };
+    const byteFormatSchema = {
+      type: "string",
+      format: "byte",
+      contentMediaType: "application/octet-stream",
+    };
+
+    expect(isBinarySchemaNode(base64Schema)).toBe(false);
+    expect(isBinarySchemaNode(base64urlSchema)).toBe(false);
+    expect(isBinarySchemaNode(byteFormatSchema)).toBe(false);
+    expect(resolveBinaryPayload(base64Schema)).toBeNull();
+    expect(resolveBinaryPayload(base64urlSchema)).toBeNull();
+    expect(resolveBinaryPayload(base64Schema, undefined, "application/octet-stream")).toBeNull();
+    expect(resolveBinaryPayload(byteFormatSchema)).toBeNull();
+  });
+});
+
+describe("hasExplicitExampleHint", () => {
+  it("detects example, non-empty examples, enum, and const directly and via $ref", () => {
+    expect(hasExplicitExampleHint({ type: "string", format: "binary", example: "abc" })).toBe(true);
+    expect(hasExplicitExampleHint({ type: "string", format: "binary", examples: ["abc"] })).toBe(true);
+    expect(hasExplicitExampleHint({ type: "string", format: "binary", examples: [] })).toBe(false);
+    expect(hasExplicitExampleHint({ type: "string", const: "fixed" })).toBe(true);
+    expect(hasExplicitExampleHint({ type: "string", enum: ["a", "b"] })).toBe(true);
+
+    const deref = (ref: string) =>
+      ref === "#/components/schemas/WithEx"
+        ? { type: "string", format: "binary", example: "abc" }
+        : undefined;
+    expect(hasExplicitExampleHint({ $ref: "#/components/schemas/WithEx" }, deref)).toBe(true);
   });
 });

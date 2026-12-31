@@ -1,40 +1,35 @@
-export type JsonSchema = Record<string, unknown>;
+import {
+  extendExampleSchema,
+  hasExplicitExampleHint,
+  resolveBinaryPayload,
+  type JsonSchema,
+} from "./exampleSchema";
 
-export function extendExampleSchema(schema: JsonSchema, active = new Set<object>()): JsonSchema {
-  // Pre-resolved documents can contain object cycles — return the node
-  // unchanged on re-entry instead of recursing forever.
-  if (active.has(schema)) return schema;
-  if (schema.type === "object" && schema.properties && typeof schema.properties === "object") {
-    active.add(schema);
-    try {
-      const enriched: Record<string, JsonSchema> = {};
-      for (const [key, value] of Object.entries(schema.properties as Record<string, JsonSchema>)) {
-        const isIdField = /id$/i.test(key) && value.type === "string" && !value.format && !value.examples;
-        const isPlainString = value.type === "string" && !value.format && !value.examples && !value.enum;
-        enriched[key] = isIdField
-          ? { ...value, format: "uuid" }
-          : isPlainString
-          ? { ...value, examples: ["string"] }
-          : extendExampleSchema(value, active);
-      }
-      return { ...schema, properties: enriched };
-    } finally {
-      active.delete(schema);
-    }
-  }
-  return schema;
-}
+export { extendExampleSchema, type JsonSchema };
 
 /**
  * Generates a synthetic example value from a JSON Schema via json-schema-faker.
- * Fails soft: circular or otherwise ungenerable schemas resolve to `undefined`
- * rather than throwing/rejecting, since callers render "no example" instead of
- * crashing.
+ * Returns `"<binary>"` directly for root binary payloads instead of random
+ * ASCII strings, and fails soft (`undefined`) on circular or ungenerable schemas.
  */
-export async function generateSchemaExample(schema: JsonSchema): Promise<unknown> {
+export async function generateSchemaExample(
+  schema: JsonSchema,
+  deref: (ref: string) => unknown = () => undefined,
+  mediaType?: string,
+): Promise<unknown> {
+  if (schema.example !== undefined) return schema.example;
+  if (Array.isArray(schema.examples) && schema.examples.length > 0) {
+    return schema.examples[0];
+  }
+  if (
+    !hasExplicitExampleHint(schema, deref) &&
+    resolveBinaryPayload(schema, deref, mediaType)
+  ) {
+    return "<binary>";
+  }
   try {
     const { generate } = await import("json-schema-faker");
-    return await generate(extendExampleSchema(schema), {
+    return await generate(extendExampleSchema(schema, deref), {
       seed: 42,
       useExamplesValue: true,
       optionalsProbability: 1,
