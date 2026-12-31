@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, beforeAll, afterAll } from "vitest";
+import { describe, expect, it, beforeAll, afterAll, vi } from "vitest";
 import AsyncAPI from "../AsyncAPI";
 import type { AsyncAPIDocumentData } from "../../../types/schema";
 
@@ -120,5 +120,34 @@ describe("search result highlighting", () => {
       expect(target?.textContent?.toLowerCase()).toContain("zipcodemarker");
     });
     expect(highlightedText()).toBe("");
+  });
+
+  it("scrolls the operation table row into view when an operation search result is clicked", async () => {
+    const scrolled: Array<{ id: string; options: unknown }> = [];
+    const spy = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element,
+      options?: boolean | ScrollIntoViewOptions,
+    ) {
+      scrolled.push({ id: this.id, options });
+    });
+
+    try {
+      render(<AsyncAPI asyncapi={asDoc(doc)} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+      fireEvent.change(screen.getByRole("combobox", { name: "Search document" }), { target: { value: "widget" } });
+      fireEvent.click(await screen.findByText("doSomething", { selector: "div.text-sm.font-semibold" }));
+
+      await waitFor(() => {
+        expect(scrolled).toContainEqual({
+          id: "operation-doSomething",
+          options: { behavior: "smooth", block: "center" },
+        });
+      });
+      await waitFor(() => expect(highlightedText().toLowerCase()).toContain("widget"), { timeout: 2000 });
+      expect(scrolled.some((entry) => entry.id === "operation-doSomething-detail")).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

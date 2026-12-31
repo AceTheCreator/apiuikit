@@ -5,6 +5,7 @@ import ContentTab, { ContentTabItem } from "../../components/ContentTab";
 import DocumentTopBar from "../../components/DocumentTopBar";
 import { OpenAPINavigation, OpenAPINavTab } from "../../components/Navigation";
 import SearchPanel from "../../components/SearchPanel";
+import ThemeModeToggle from "../../components/ThemeModeToggle";
 import MarkdownExportMenu from "../../components/MarkdownExportMenu";
 import { useOpenAPISearch } from "../../hooks/useOpenAPISearch";
 import { useSpecLayoutController, SpecLocation } from "../../hooks/useSpecLayoutController";
@@ -56,7 +57,8 @@ export default function Layout({ openapi, config, plugins, initialLocation, onLo
   const show = config.show ?? {};
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMarkdownOpen, setIsMarkdownOpen] = useState(false);
-  const hasTopControls = show.search !== false || show.copyMarkdown !== false;
+  const hasTopControls =
+    show.search !== false || show.copyMarkdown !== false || show.themeModeToggler === true;
   const hasTopLogo = show.info !== false && hasInformationLogo(openapi.info);
   // A plugin filling the topbar slot earns the bar its own existence too —
   // otherwise a host that hides both built-in controls (and has no logo)
@@ -157,6 +159,7 @@ export default function Layout({ openapi, config, plugins, initialLocation, onLo
                 onOpenChange={setIsSearchOpen}
               />
             )}
+            {show.themeModeToggler === true && <ThemeModeToggle />}
             {show.copyMarkdown !== false && (
               <MarkdownExportMenu
                 serialize={(deref) => openApiToMarkdown(openapi, deref)}

@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useDocumentContext } from "../contexts";
 import { CodeBlock } from "./CodeBlock";
 import { generateSchemaExample } from "../helpers/schemaExample";
+import { isBinaryMediaType } from "../helpers/exampleSchema";
 import {
   buildHarRequest,
   DEFAULT_CODE_SAMPLE_CLIENT,
@@ -53,15 +54,20 @@ export function CodeSamples({
 
   useEffect(() => {
     setGeneratedBody(undefined);
-    if (!media || media.authorExample !== undefined || !media.schema) return;
+    if (!media || media.authorExample !== undefined) return;
+    if (!media.schema && !isBinaryMediaType(media.contentType)) return;
     let cancelled = false;
-    generateSchemaExample(media.schema as Record<string, unknown>).then((result) => {
+    generateSchemaExample(
+      (media.schema ?? {}) as Record<string, unknown>,
+      deref,
+      media.contentType,
+    ).then((result) => {
       if (!cancelled) setGeneratedBody(result);
     });
     return () => {
       cancelled = true;
     };
-  }, [media]);
+  }, [media, deref]);
 
   // Grammars beyond json/yaml/bash/javascript/python are lazy-loaded — this
   // triggers the load on selection and re-renders once it lands so the
@@ -89,8 +95,9 @@ export function CodeSamples({
         securitySchemes: doc.components?.securitySchemes,
         media,
         resolvedBodyValue: media?.authorExample ?? generatedBody,
+        deref,
       }),
-    [method, path, doc.servers, parameters, security, doc.components?.securitySchemes, media, generatedBody],
+    [method, path, doc.servers, parameters, security, doc.components?.securitySchemes, media, generatedBody, deref],
   );
 
   // The dropdown's "Agent Prompt" entry (httpsnippet's `agent`/`prompt`

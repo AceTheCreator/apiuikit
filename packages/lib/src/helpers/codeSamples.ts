@@ -1,4 +1,5 @@
 import { HTTPSnippet, availableTargets, type HarRequest } from "@readme/httpsnippet";
+import { resolveBinaryPayload, type JsonSchema } from "./exampleSchema";
 import {
   HttpMethod,
   OpenAPIParameterData,
@@ -197,6 +198,16 @@ interface BuildHarRequestInput {
   securitySchemes?: Record<string, OpenAPISecuritySchemeData>;
   media: ResolvedRequestBodyMedia | null;
   resolvedBodyValue: unknown;
+  deref?: (ref: string) => unknown;
+}
+
+function isJsonMediaType(mediaType: string): boolean {
+  const normalized = mediaType.split(";")[0].trim().toLowerCase();
+  return (
+    normalized === "application/json" ||
+    normalized === "text/json" ||
+    normalized.endsWith("+json")
+  );
 }
 
 /** Assembles a HAR request object from a resolved operation — the input to
@@ -238,7 +249,20 @@ export function buildHarRequest(input: BuildHarRequestInput): CodeSampleHarReque
   // its `prepare()` step, so the key must be entirely absent for bodyless requests.
   if (input.media && input.resolvedBodyValue !== undefined) {
     headers.push({ name: "Content-Type", value: input.media.contentType });
-    harRequest.postData = { mimeType: input.media.contentType, text: JSON.stringify(input.resolvedBodyValue, null, 2) };
+    const isBinary =
+      !isJsonMediaType(input.media.contentType) &&
+      Boolean(
+        resolveBinaryPayload(
+          input.media.schema as JsonSchema | undefined,
+          input.deref,
+          input.media.contentType,
+        ),
+      );
+    const text =
+      isBinary && typeof input.resolvedBodyValue === "string"
+        ? input.resolvedBodyValue
+        : JSON.stringify(input.resolvedBodyValue, null, 2);
+    harRequest.postData = { mimeType: input.media.contentType, text };
   }
 
   return harRequest;

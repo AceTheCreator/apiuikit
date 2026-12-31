@@ -491,6 +491,7 @@ describe("OpenAPI", () => {
       const masthead = screen.getByLabelText("Document toolbar");
       expect(within(masthead).getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
       expect(within(masthead).queryByPlaceholderText("Search document...")).not.toBeInTheDocument();
+      expect(within(masthead).queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
     });
 
     it("hides the top bar entirely when it has no controls, no logo, and no topbar plugin", () => {
@@ -502,6 +503,93 @@ describe("OpenAPI", () => {
       );
 
       expect(screen.queryByLabelText("Document toolbar")).not.toBeInTheDocument();
+    });
+
+    it("hides the theme mode toggle by default and renders it beside search when enabled", () => {
+      const { rerender } = render(<OpenAPI openapi={asDoc(exampleDoc)} />);
+
+      const masthead = screen.getByLabelText("Document toolbar");
+      expect(within(masthead).getByRole("button", { name: "Search" })).toBeInTheDocument();
+      expect(within(masthead).queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
+
+      rerender(<OpenAPI openapi={asDoc(exampleDoc)} config={{ show: { themeModeToggler: true } }} />);
+
+      const searchBtn = within(masthead).getByRole("button", { name: "Search" });
+      const toggleBtn = within(masthead).getByRole("button", { name: "Switch to dark mode" });
+      const copyBtn = within(masthead).getByRole("button", { name: "Copy as Markdown" });
+      for (const btn of [searchBtn, toggleBtn, copyBtn]) {
+        expect(btn).toHaveClass("panel-toggle-btn", "bg-neutral-100");
+        expect(btn).not.toHaveClass("hover:bg-neutral-200");
+      }
+    });
+  });
+
+  describe("search result scroll", () => {
+    it("scrolls the endpoint table row into view when clicking an endpoint search result", async () => {
+      const scrolled: Array<{ id: string; options: unknown }> = [];
+      const originalScrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+        scrolled.push({ id: this.id, options });
+      };
+
+      try {
+        render(<OpenAPI openapi={asDoc(exampleDoc)} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Search" }));
+        fireEvent.change(screen.getByRole("combobox", { name: "Search document" }), { target: { value: "List all pets" } });
+        fireEvent.click(await screen.findByText("List all pets", { selector: "div.text-sm.font-semibold" }));
+
+        expect(document.getElementById("endpoint-get /pets-detail")).not.toBeNull();
+        await vi.waitFor(() => {
+          expect(scrolled).toContainEqual({
+            id: "endpoint-get /pets",
+            options: { behavior: "smooth", block: "center" },
+          });
+        });
+        expect(scrolled.some((entry) => entry.id === "endpoint-get /pets-detail")).toBe(false);
+      } finally {
+        Element.prototype.scrollIntoView = originalScrollIntoView;
+      }
+    });
+
+    it("scrolls the webhook table row into view when clicking a webhook search result", async () => {
+      const scrolled: Array<{ id: string; options: unknown }> = [];
+      const originalScrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+        scrolled.push({ id: this.id, options });
+      };
+
+      const withWebhooks = {
+        ...(exampleDoc as Record<string, unknown>),
+        openapi: "3.1.0",
+        webhooks: {
+          newPet: {
+            post: {
+              summary: "New pet notification",
+              responses: { "200": { description: "Acknowledged" } },
+            },
+          },
+        },
+      };
+
+      try {
+        render(<OpenAPI openapi={asDoc(withWebhooks)} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Search" }));
+        fireEvent.change(screen.getByRole("combobox", { name: "Search document" }), { target: { value: "New pet" } });
+        fireEvent.click(await screen.findByText("New pet notification", { selector: "div.text-sm.font-semibold" }));
+
+        expect(document.getElementById("webhook-post newPet-detail")).not.toBeNull();
+        await vi.waitFor(() => {
+          expect(scrolled).toContainEqual({
+            id: "webhook-post newPet",
+            options: { behavior: "smooth", block: "center" },
+          });
+        });
+        expect(scrolled.some((entry) => entry.id === "webhook-post newPet-detail")).toBe(false);
+      } finally {
+        Element.prototype.scrollIntoView = originalScrollIntoView;
+      }
     });
   });
 });

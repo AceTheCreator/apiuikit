@@ -128,7 +128,23 @@ export function useSpecLayoutController<TabKey extends string>({
         : null,
     );
     if (entry.tab === "schemas") clearSearchHighlight();
-    setActiveHighlight({ targetId: entry.targetId, query: searchQuery, highlight: entry.tab !== "schemas" });
+    // Endpoint, webhook, and AsyncAPI operation results open in a SidePanel,
+    // so `entry.targetId` (`...-detail`, `...-security`, ...) sits inside the
+    // fixed panel while the matching table row (`getTargetId`) stays behind it
+    // on the main page. Scroll that row into view so sibling operations stay
+    // visible around it while still highlighting inside the SidePanel.
+    const scrollTargetId =
+      (entry.tab === "endpoints" || entry.tab === "webhooks" || entry.tab === "operations") &&
+      getTargetId &&
+      isTabKey(entry.tab)
+        ? getTargetId(entry.tab, entry.key)
+        : undefined;
+    setActiveHighlight({
+      targetId: entry.targetId,
+      ...(scrollTargetId ? { scrollTargetId, scrollBlock: "center" as const } : {}),
+      query: searchQuery,
+      highlight: entry.tab !== "schemas",
+    });
   };
 
   const handleNavItemSelect = (tab: TabKey, key: string) => {

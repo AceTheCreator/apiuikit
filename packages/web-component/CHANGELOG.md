@@ -1,5 +1,21 @@
 # @apiuikit/web-component
 
+## 2.4.3
+
+### Patch Changes
+
+- 4a2fe80: Add an inbuilt light/dark theme mode toggle button beside Search in the document toolbar, configurable via `config.show.themeModeToggler` (defaults to `false`).
+- Updated dependencies [4a2fe80]
+  - apiuikit@2.6.0
+
+## 2.4.2
+
+### Patch Changes
+
+- 8bc74c2: Stack the schema section label above the Example/Schema/JSON toggle on narrow containers so request and response headers wrap cleanly on small screens.
+- Updated dependencies [8bc74c2]
+  - apiuikit@2.5.5
+
 ## 2.4.1
 
 ### Patch Changes

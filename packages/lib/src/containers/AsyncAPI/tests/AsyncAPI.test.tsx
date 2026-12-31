@@ -534,6 +534,7 @@ describe("AsyncAPI", () => {
       const masthead = screen.getByLabelText("Document toolbar");
       expect(within(masthead).getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
       expect(within(masthead).queryByPlaceholderText("Search document...")).not.toBeInTheDocument();
+      expect(within(masthead).queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
     });
 
     it("hides the top bar entirely when it has no controls, no logo, and no topbar plugin", () => {
@@ -545,6 +546,24 @@ describe("AsyncAPI", () => {
       );
 
       expect(screen.queryByLabelText("Document toolbar")).not.toBeInTheDocument();
+    });
+
+    it("hides the theme mode toggle by default and renders and toggles it beside search when enabled", () => {
+      const { container, rerender } = render(<AsyncAPI asyncapi={asDoc(exampleDoc)} />);
+
+      const root = container.querySelector(".apiuikit-root") as HTMLElement;
+      const masthead = screen.getByLabelText("Document toolbar");
+      expect(within(masthead).getByRole("button", { name: "Search" })).toBeInTheDocument();
+      expect(within(masthead).queryByRole("button", { name: /switch to (light|dark) mode/i })).not.toBeInTheDocument();
+
+      rerender(<AsyncAPI asyncapi={asDoc(exampleDoc)} config={{ show: { themeModeToggler: true } }} />);
+
+      const toggle = within(masthead).getByRole("button", { name: "Switch to dark mode" });
+      expect(root.dataset.theme).toBe("light");
+
+      fireEvent.click(toggle);
+      expect(root.dataset.theme).toBe("dark");
+      expect(within(masthead).getByRole("button", { name: "Switch to light mode" })).toBeInTheDocument();
     });
   });
 });
